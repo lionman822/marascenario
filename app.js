@@ -14,18 +14,285 @@ const elements = {
   vegetationMeter: document.querySelector("#vegetation-meter"),
   predatorMeter: document.querySelector("#predator-meter"),
   waterMeter: document.querySelector("#water-meter"),
+  languageToggle: document.querySelector("#language-toggle"),
   animalLayer: document.querySelector("#animal-layer"),
   labelLayer: document.querySelector("#label-layer"),
+  temporaryLabelLayer: document.querySelector("#temporary-label-layer"),
   interactionLayer: document.querySelector("#interaction-layer"),
   habitatDetail: document.querySelector("#habitat-detail"),
+  dayNightOverlay: document.querySelector("#day-night-overlay"),
   weatherLayer: document.querySelector("#weather-layer"),
   speciesList: document.querySelector("#species-list"),
   eventFeed: document.querySelector("#event-feed"),
   eventCount: document.querySelector("#event-count"),
   visibleCount: document.querySelector("#visible-count"),
+  speciesTrendList: document.querySelector("#species-trend-list"),
+  speciesTrendNote: document.querySelector("#species-trend-note"),
   relationshipList: document.querySelector("#relationship-list"),
   relationshipMode: document.querySelector("#relationship-mode"),
 };
+
+const OMNIVORE_MARKER_COLOR = "#2f8f45";
+const WARTHOG_MARKER_COLOR = "#7f8582";
+const SPECIES_TREND_INTERVAL = 1;
+const SPECIES_TREND_MAX_POINTS = 90;
+
+let currentLanguage = "zh";
+
+const I18N = {
+  zh: {
+    pageTitle: "马赛马拉生态系统互动模拟器",
+    appTitle: "马赛马拉生态系统互动模拟器",
+    switchLanguage: "切换为英文",
+    overviewTitle: "实时总览",
+    overviewSubtitle: "真实时间、实时天气与生态平衡",
+    nairobiTime: "内罗毕时间 UTC+3",
+    weatherTitle: "马赛马拉天气",
+    balanceTitle: "生态平衡",
+    mapTitle: "实时互动雷达",
+    legendGrass: "草原 60%",
+    legendShrub: "灌丛 25%",
+    legendForest: "林地 15%",
+    legendRiver: "河流",
+    legendMountain: "山地",
+    legendCarnivores: "食肉动物颜色",
+    speciesLion: "狮子",
+    speciesLeopard: "花豹",
+    speciesCheetah: "猎豹",
+    speciesHyena: "斑鬣狗",
+    speciesJackal: "黑背胡狼",
+    speciesWarthog: "疣猪",
+    legendOthers: "其它动物颜色",
+    legendPrimates: "狒狒 / 绿猴",
+    legendHerbivores: "食草动物",
+    legendLines: "互动线",
+    lineHunt: "捕猎",
+    lineAvoidance: "避让",
+    lineCarnivoreConflict: "食肉动物冲突",
+    lineBuffaloCounter: "水牛反击狮子",
+    lineScavenge: "抢食",
+    lineCarcass: "残食点",
+    eventsTitle: "互动事件",
+    vegetationMetric: "植被恢复",
+    predatorMetric: "捕食压力",
+    waterMetric: "水源压力",
+    speciesCountTitle: "物种数量",
+    trendTitle: "数量变化曲线",
+    dailyReportTitle: "每日数据报告",
+    readingWeather: "读取中",
+    waitingWeather: "等待实时数据",
+    syncing: "同步中",
+    visibleGroups: ({ count }) => `${count} 个群体在画面中`,
+    trendNote: ({ seconds }) => `最近 ${seconds} 秒 · 每秒更新`,
+    stable: "稳定",
+    slight: "轻微波动",
+    stressed: "承压",
+    risk: "失衡风险",
+    live: "实时",
+    simulated: "动态模拟",
+    humidity: "湿度",
+    wind: "风",
+    dawn: "黎明活跃过渡",
+    day: "白天活动",
+    dusk: "黄昏活跃过渡",
+    night: "夜间活动",
+    rain: "降雨",
+    cloudy: "多云",
+    partlyCloudy: "少云",
+    clear: "晴朗",
+    dataReport: "数据报告",
+    todayRecording: "今日记录中",
+    dailyDataTitle: "今日生态互动数据",
+    pressureIndex: "压力指数",
+    hunt: "捕猎",
+    hunted: "被捕猎",
+    conflict: "冲突",
+    avoidance: "避让",
+    scavenge: "抢食",
+    activeRelations: "活跃关系",
+    huntPressure: "捕猎压力",
+    conflictFriction: "冲突摩擦",
+    avoidancePressure: "避让驱逐",
+    scavengePressure: "残食抢夺",
+    waitingRecord: "等待记录",
+    noHighPressure: "暂无高压关系",
+    collectingReport: "今日数据正在累积，发生捕猎、冲突、避让或抢食后会自动更新。",
+    recordingRelations: "今日关系数据正在记录",
+    noSignificantRelations: ({ day }) => `${day}暂无显著关系`,
+    reportReset: "报告按内罗毕日期每天重新统计捕猎、被捕猎、冲突、避让和抢食数据。",
+    trendFlat: "持平",
+    eventPredation: "捕食",
+    eventScavenge: "抢食",
+    eventConflict: "冲突",
+    eventSystem: "系统",
+  },
+  en: {
+    pageTitle: "Maasai Mara Ecosystem Interactive Simulator",
+    appTitle: "Maasai Mara Ecosystem Interactive Simulator",
+    switchLanguage: "Switch to Chinese",
+    overviewTitle: "Live Overview",
+    overviewSubtitle: "Real time, live weather, and ecosystem balance",
+    nairobiTime: "Nairobi Time UTC+3",
+    weatherTitle: "Maasai Mara Weather",
+    balanceTitle: "Ecosystem Balance",
+    mapTitle: "Live Interaction Radar",
+    legendGrass: "Grassland 60%",
+    legendShrub: "Shrubland 25%",
+    legendForest: "Woodland 15%",
+    legendRiver: "River",
+    legendMountain: "Highlands",
+    legendCarnivores: "Carnivore Colors",
+    speciesLion: "Lion",
+    speciesLeopard: "Leopard",
+    speciesCheetah: "Cheetah",
+    speciesHyena: "Spotted Hyena",
+    speciesJackal: "Black-backed Jackal",
+    speciesWarthog: "Warthog",
+    legendOthers: "Other Animal Colors",
+    legendPrimates: "Baboon / Vervet",
+    legendHerbivores: "Herbivores",
+    legendLines: "Interaction Lines",
+    lineHunt: "Hunting",
+    lineAvoidance: "Avoidance",
+    lineCarnivoreConflict: "Carnivore Conflict",
+    lineBuffaloCounter: "Buffalo Counterattack",
+    lineScavenge: "Scavenging",
+    lineCarcass: "Carcass Site",
+    eventsTitle: "Interaction Events",
+    vegetationMetric: "Vegetation Recovery",
+    predatorMetric: "Predation Pressure",
+    waterMetric: "Water Stress",
+    speciesCountTitle: "Species Counts",
+    trendTitle: "Population Trend Lines",
+    dailyReportTitle: "Daily Data Report",
+    readingWeather: "Loading",
+    waitingWeather: "Waiting for live data",
+    syncing: "Syncing",
+    visibleGroups: ({ count }) => `${count} groups visible`,
+    trendNote: ({ seconds }) => `Last ${seconds}s · updates every second`,
+    stable: "Stable",
+    slight: "Slightly shifting",
+    stressed: "Under pressure",
+    risk: "Imbalance risk",
+    live: "Live",
+    simulated: "Dynamic simulation",
+    humidity: "Humidity",
+    wind: "Wind",
+    dawn: "Dawn transition",
+    day: "Day activity",
+    dusk: "Dusk transition",
+    night: "Night activity",
+    rain: "Rain",
+    cloudy: "Cloudy",
+    partlyCloudy: "Partly cloudy",
+    clear: "Clear",
+    dataReport: "Data Report",
+    todayRecording: "Recording today",
+    dailyDataTitle: "Today's Ecosystem Interaction Data",
+    pressureIndex: "Pressure Index",
+    hunt: "Hunting",
+    hunted: "Preyed on",
+    conflict: "Conflict",
+    avoidance: "Avoidance",
+    scavenge: "Scavenging",
+    activeRelations: "Active Relations",
+    huntPressure: "Hunting pressure",
+    conflictFriction: "Conflict friction",
+    avoidancePressure: "Avoidance pressure",
+    scavengePressure: "Carcass competition",
+    waitingRecord: "Waiting for records",
+    noHighPressure: "No high-pressure relation yet",
+    collectingReport: "Today's data is accumulating and will update after hunting, conflict, avoidance, or scavenging.",
+    recordingRelations: "Today's relationship data is recording",
+    noSignificantRelations: ({ day }) => `No significant relations on ${day}`,
+    reportReset: "The report resets daily on Nairobi dates and tracks hunting, prey loss, conflict, avoidance, and scavenging.",
+    trendFlat: "Flat",
+    eventPredation: "Predation",
+    eventScavenge: "Scavenging",
+    eventConflict: "Conflict",
+    eventSystem: "System",
+  },
+};
+
+const speciesEnglishNames = {
+  lion: "Lion",
+  leopard: "Leopard",
+  cheetah: "Cheetah",
+  hyena: "Spotted Hyena",
+  jackal: "Black-backed Jackal",
+  buffalo: "African Buffalo",
+  eland: "Eland",
+  zebra: "Zebra",
+  wildebeest: "Wildebeest",
+  gazelleThomson: "Thomson's Gazelle",
+  gazelleGrant: "Grant's Gazelle",
+  impala: "Impala",
+  waterbuck: "Waterbuck",
+  dikdik: "Dik-dik",
+  topi: "Topi",
+  giraffe: "Giraffe",
+  elephant: "African Elephant",
+  hippo: "Hippopotamus",
+  warthog: "Warthog",
+  baboon: "Baboon",
+  vervet: "Vervet Monkey",
+};
+
+function translate(key, data = {}) {
+  const value = I18N[currentLanguage]?.[key] ?? I18N.zh[key] ?? key;
+  return typeof value === "function" ? value(data) : value;
+}
+
+function languageLocale() {
+  return currentLanguage === "zh" ? "zh-CN" : "en-US";
+}
+
+function formatCount(value) {
+  return Math.round(value || 0).toLocaleString(languageLocale());
+}
+
+function speciesDisplayName(spOrId) {
+  const sp = typeof spOrId === "string" ? speciesById[spOrId] : spOrId;
+  if (!sp) return "";
+  return currentLanguage === "en" ? speciesEnglishNames[sp.id] || sp.name : sp.name;
+}
+
+function updateI18nNode(node) {
+  const key = node.dataset.i18n;
+  if (!key) return;
+  const text = translate(key);
+  const icon = node.firstElementChild?.tagName?.toLowerCase() === "i" ? node.firstElementChild : null;
+  if (icon) {
+    node.replaceChildren(icon, document.createTextNode(text));
+  } else {
+    node.textContent = text;
+  }
+}
+
+function applyLanguage() {
+  document.documentElement.lang = currentLanguage === "zh" ? "zh-CN" : "en";
+  document.title = translate("pageTitle");
+  document.querySelectorAll("[data-i18n]").forEach(updateI18nNode);
+
+  if (elements.languageToggle) {
+    elements.languageToggle.textContent = currentLanguage === "zh" ? "EN" : "中";
+    elements.languageToggle.setAttribute("aria-label", translate("switchLanguage"));
+  }
+
+  buildSpeciesList();
+  refreshMapLabels();
+  updateClock();
+  updateWeatherDisplay();
+  renderEventFeed();
+  dailyRelationshipSignature = "";
+  speciesTrendSignature = "";
+  renderAll();
+}
+
+function toggleLanguage() {
+  currentLanguage = currentLanguage === "zh" ? "en" : "zh";
+  applyLanguage();
+}
 
 const species = [
   {
@@ -115,7 +382,7 @@ const species = [
     huntSuccess: 0.18,
     awareness: 72,
     diet: ["gazelleThomson", "dikdik"],
-    avoids: ["lion", "leopard", "hyena", "elephant", "buffalo", "hippo", "giraffe", "zebra"],
+    avoids: ["lion", "leopard", "cheetah", "hyena", "elephant", "buffalo", "hippo", "giraffe", "zebra"],
     label: true,
     restBias: 0.28,
     foodNeed: 1,
@@ -317,7 +584,7 @@ const species = [
     name: "疣猪",
     baseCount: 300,
     markers: 14,
-    color: "#9a7458",
+    color: WARTHOG_MARKER_COLOR,
     category: "omnivore",
     habitats: ["forest", "shrub"],
     activity: "diurnal",
@@ -331,9 +598,9 @@ const species = [
     name: "狒狒",
     baseCount: 450,
     markers: 14,
-    color: "#7b6a5e",
+    color: OMNIVORE_MARKER_COLOR,
     category: "omnivore",
-    habitats: ["forest", "grass"],
+    habitats: ["forest", "shrub"],
     activity: "diurnal",
     speed: 12,
     awareness: 82,
@@ -345,9 +612,9 @@ const species = [
     name: "绿猴",
     baseCount: 220,
     markers: 12,
-    color: "#6b9c6f",
+    color: OMNIVORE_MARKER_COLOR,
     category: "omnivore",
-    habitats: ["forest", "grass"],
+    habitats: ["forest", "shrub"],
     activity: "diurnal",
     speed: 13,
     awareness: 84,
@@ -358,6 +625,15 @@ const species = [
 
 const speciesById = Object.fromEntries(species.map((item) => [item.id, item]));
 const predatorIds = new Set(["lion", "leopard", "cheetah", "hyena", "jackal"]);
+const forestPrimateIds = new Set(["baboon", "vervet"]);
+const alwaysLabeledPredators = new Set(["lion", "leopard", "cheetah", "hyena"]);
+const jackalLabelTriggerSpecies = new Set(["lion", "leopard", "cheetah", "hyena"]);
+const PREDATOR_HUNT_HUNGER = 64;
+const leopardFocusedPrey = {
+  warthog: { target: 0.56, success: 0.14 },
+  baboon: { target: 0.48, success: 0.2 },
+  vervet: { target: 0.38, success: 0.24 },
+};
 const riverSegments = [
   [{ x: 465, y: -32 }, { x: 416, y: 80 }, { x: 553, y: 146 }, { x: 493, y: 256 }],
   [{ x: 493, y: 256 }, { x: 440, y: 356 }, { x: 552, y: 424 }, { x: 506, y: 540 }],
@@ -382,13 +658,22 @@ let counts = {};
 let baseSeasonCounts = {};
 let activeInteractions = [];
 let killSites = [];
+let killSiteSerial = 0;
 let treeDamageSites = [];
+let temporaryPreyLabels = [];
 let eventItems = [];
+let eventVariantCursor = {};
+let pendingEventMessageMeta = null;
 let relationshipStrength = Object.fromEntries(relationships.map((rel) => [`${rel.from}-${rel.to}`, 18 + rng() * 24]));
 let dailyRelationshipStats = {};
 let dailyRelationshipDayKey = "";
 let dailyRelationshipLabel = "";
 let dailyRelationshipSnapshot = [];
+let dailyRelationshipSignature = "";
+let speciesTrendHistory = {};
+let speciesTrendClock = 0;
+let speciesTrendElapsed = 0;
+let speciesTrendSignature = "";
 let speciesRows = new Map();
 let animalNodes = new Map();
 let labelNodes = new Map();
@@ -415,6 +700,8 @@ function init() {
   drawHabitatDetail();
   buildSpeciesList();
   resetSimulation("normal");
+  applyLanguage();
+  elements.languageToggle?.addEventListener("click", toggleLanguage);
   updateClock();
   updateWeatherDisplay();
   fetchWeather();
@@ -431,14 +718,22 @@ function resetSimulation(season) {
   entities = [];
   activeInteractions = [];
   killSites = [];
+  killSiteSerial = 0;
   treeDamageSites = [];
+  temporaryPreyLabels = [];
   eventItems = [];
+  eventVariantCursor = {};
   eventSerial = 0;
   relationshipStrength = Object.fromEntries(relationships.map((rel) => [`${rel.from}-${rel.to}`, 18 + rng() * 24]));
   dailyRelationshipStats = {};
   dailyRelationshipDayKey = "";
   dailyRelationshipLabel = "";
   dailyRelationshipSnapshot = [];
+  dailyRelationshipSignature = "";
+  speciesTrendHistory = {};
+  speciesTrendClock = 0;
+  speciesTrendElapsed = 0;
+  speciesTrendSignature = "";
   vegetationHealth = season === "rainy" ? 86 : season === "migration" ? 72 : 78;
   waterStress = season === "rainy" ? 18 : 35;
   resetLionSocial();
@@ -461,8 +756,11 @@ function resetSimulation(season) {
         vx: randomRange(-0.12, 0.12),
         vy: randomRange(-0.12, 0.12),
         target: null,
+        scavengeTarget: null,
+        scavengeFocus: 0,
+        feedingSiteId: null,
         state: sp.category === "herbivore" ? "foraging" : "resting",
-        hunger: predatorIds.has(sp.id) || sp.category === "omnivore" ? randomRange(8, 54) : 0,
+        hunger: predatorIds.has(sp.id) ? randomRange(6, 42) : sp.category === "omnivore" ? randomRange(8, 54) : 0,
         restTimer: randomRange(1, 10),
         active: initialEntityActive(sp, i),
         appearanceTimer: initialAppearanceTimer(sp),
@@ -478,8 +776,10 @@ function resetSimulation(season) {
   labelNodes.clear();
   elements.animalLayer.replaceChildren();
   elements.labelLayer.replaceChildren();
+  elements.temporaryLabelLayer.replaceChildren();
+  initializeSpeciesTrends();
   createAnimalNodes();
-  addEvent(seasonMessage(season), "system", "#4e6f37");
+  addEventMessage("season", { season }, "system", "#4e6f37");
   renderAll();
 }
 
@@ -490,6 +790,7 @@ function initialEntityActive(sp, index) {
 
 function initialAppearanceTimer(sp) {
   if (sp.id === "leopard") return 0;
+  if (sp.id === "cheetah") return randomRange(3, 14);
   return randomRange(8, 42);
 }
 
@@ -514,12 +815,6 @@ function getMarkerCount(sp, season) {
   return sp.markers;
 }
 
-function seasonMessage(season) {
-  if (season === "migration") return "大迁徙开始，角马、斑马与汤姆森瞪羚数量增加，草原承压上升。";
-  if (season === "rainy") return "雨季到来，水源压力降低，河道附近出现河马活动。";
-  return "实时生态场景已启动，领地动物更稳定地出现在画面中。";
-}
-
 function buildSpeciesList() {
   elements.speciesList.replaceChildren();
   for (const sp of species) {
@@ -528,7 +823,7 @@ function buildSpeciesList() {
     const paint = markerPaint(sp);
     row.innerHTML = `
       <i class="species-color" style="--species-color:${paint.fill}"></i>
-      <span><b>${sp.name}</b></span>
+      <span><b>${speciesDisplayName(sp)}</b></span>
       <strong class="species-count" data-count="${sp.id}">--</strong>
     `;
     elements.speciesList.append(row);
@@ -542,7 +837,7 @@ function createAnimalNodes() {
 
   for (const entity of entities) {
     const sp = speciesById[entity.speciesId];
-    const g = svgEl("g", { class: `animal ${entity.state}`, "data-id": entity.uid });
+    const g = svgEl("g", { class: animalClassName(entity), "data-id": entity.uid });
     const r = markerRadius(entity, sp);
     const paint = markerPaint(sp);
     const halo = svgEl("circle", {
@@ -566,7 +861,7 @@ function createAnimalNodes() {
         "text-anchor": "middle",
         "dominant-baseline": "hanging",
       });
-      text.textContent = sp.name;
+      text.textContent = speciesDisplayName(sp);
       labelFragment.append(text);
       labelNodes.set(entity.uid, text);
     }
@@ -580,6 +875,9 @@ function markerPaint(sp) {
   if (sp.category === "herbivore") {
     return { fill: "#111111", stroke: "rgba(255,255,255,0.92)" };
   }
+  if (sp.category === "omnivore" && sp.id !== "jackal" && sp.id !== "warthog") {
+    return { fill: OMNIVORE_MARKER_COLOR, stroke: "rgba(255,255,255,0.92)" };
+  }
   return { fill: sp.color, stroke: sp.stroke || "rgba(255,255,255,0.92)" };
 }
 
@@ -588,9 +886,8 @@ function isEntityActive(entity) {
 }
 
 function shouldLabelEntity(entity, sp) {
-  const index = Number(entity.uid.split("-").at(-1) || 0);
-  if (sp.id === "jackal") return true;
-  if (sp.id === "hyena") return index % 4 === 0;
+  if (alwaysLabeledPredators.has(sp.id)) return true;
+  if (sp.id === "jackal") return false;
   return true;
 }
 
@@ -626,7 +923,9 @@ function updateSimulation(dt) {
 
   updateKillSites(dt);
   updateTreeDamageSites(dt);
+  updateTemporaryPreyLabels(dt);
   updateSystemMetrics(dt);
+  updateSpeciesTrends(dt);
   activeInteractions = activeInteractions.filter((line) => {
     line.age += dt;
     return line.age < line.life;
@@ -650,14 +949,19 @@ function updateEntity(entity, dt, hour) {
   const isElephant = sp.id === "elephant";
 
   if (isPredatorLike) {
-    entity.hunger = clamp(entity.hunger + dt * (sp.foodNeed || 1) * 0.12, 0, 100);
+    const hungerRate = isPredator ? 0.035 : 0.08;
+    entity.hunger = clamp(entity.hunger + dt * (sp.foodNeed || 1) * hungerRate, 0, 100);
   }
 
+  if (entity.scavengeFocus > 0) entity.scavengeFocus = Math.max(0, entity.scavengeFocus - dt);
+  if (entity.scavengeFocus <= 0) entity.scavengeTarget = null;
+  const isScavenging = Boolean(entity.scavengeFocus > 0 && entity.scavengeTarget);
+  const canHuntNow = isPredator && entity.hunger >= PREDATOR_HUNT_HUNGER && activity >= 0.2;
   entity.restTimer -= dt;
-  if (isPredator && entity.hunger < 54 && entity.state !== "fleeing") {
+  if (isPredator && !canHuntNow && entity.state !== "fleeing" && !isScavenging) {
     entity.state = "resting";
-    entity.vx *= 0.46;
-    entity.vy *= 0.46;
+    entity.vx = 0;
+    entity.vy = 0;
     entity.restTimer = Math.max(entity.restTimer, randomRange(3, 9));
   } else if (sp.category === "herbivore" && !isElephant && entity.state !== "fleeing") {
     entity.state = "foraging";
@@ -678,17 +982,25 @@ function updateEntity(entity, dt, hour) {
       pulse(entity, threat.entity, "avoidance", `${sp.name}避让${speciesById[threat.entity.speciesId].name}`);
       strengthen(entity.speciesId, threat.entity.speciesId, 8);
     }
-  } else if (isPredator && entity.hunger > 58) {
+  } else if (isScavenging) {
+    const pull = unitVector(entity.x, entity.y, entity.scavengeTarget.x, entity.scavengeTarget.y);
+    const d = distance(entity, entity.scavengeTarget);
+    entity.vx += pull.x * speedBase * (d > 30 ? 0.12 : 0.04);
+    entity.vy += pull.y * speedBase * (d > 30 ? 0.12 : 0.04);
+    entity.state = "scavenging";
+  } else if (canHuntNow) {
     const target = nearestPrey(entity, sp, 150);
     if (target) {
+      const targetSp = speciesById[target.entity.speciesId];
       entity.target = target.entity.uid;
+      if (targetSp.category === "herbivore") addTemporaryPreyLabel(target.entity, targetSp);
       const pull = unitVector(entity.x, entity.y, target.entity.x, target.entity.y);
       const chaseBoost = target.distance < 64 ? 0.16 : 0.055;
       entity.vx += pull.x * speedBase * chaseBoost;
       entity.vy += pull.y * speedBase * chaseBoost;
       entity.state = "hunting";
       if (rng() < 0.05) {
-        pulse(entity, target.entity, "predation", `${sp.name}追踪${speciesById[target.entity.speciesId].name}`);
+        pulse(entity, target.entity, "predation", `${sp.name}追踪${targetSp.name}`);
         strengthen(entity.speciesId, target.entity.speciesId, 7);
       }
     } else {
@@ -698,17 +1010,15 @@ function updateEntity(entity, dt, hour) {
   } else if (sp.nearWater && riverDistance > 85) {
     steerTowardRiver(entity, speedBase * (isElephant ? 0.022 : 0.04));
     entity.state = "drinking";
-  } else if ((sp.category === "herbivore" || sp.category === "omnivore") && waterStress > 58 && riverDistance > 175 && rng() < 0.02) {
+  } else if (!isPredator && (sp.category === "herbivore" || sp.category === "omnivore") && waterStress > 58 && riverDistance > 175 && rng() < 0.02) {
     steerTowardRiver(entity, speedBase * 0.018);
     entity.state = "drinking";
   } else if (isElephant) {
     entity.state = "browsing";
     wander(entity, sp, dt, speedBase * 0.055);
-  } else if (isPredator && entity.hunger > 50 && rng() < 0.028) {
-    wander(entity, sp, dt, speedBase * 0.06);
-  } else if (sp.category === "omnivore" && rng() < 0.018) {
+  } else if (!isPredator && sp.category === "omnivore" && rng() < 0.018) {
     wander(entity, sp, dt, speedBase * 0.05);
-  } else if (rng() < 0.004) {
+  } else if (!isPredator && rng() < 0.004) {
     wander(entity, sp, dt, speedBase * 0.025);
   }
 
@@ -717,11 +1027,14 @@ function updateEntity(entity, dt, hour) {
   }
 
   const habitatFit = habitatWeight(sp, entity.x, entity.y, terrain);
-  const habitatThreshold = sp.id === "leopard" ? 0.42 : 0.33;
-  if (habitatFit < habitatThreshold || entity.x < 14 || entity.x > MAP.width - 14 || entity.y < 14 || entity.y > MAP.height - 14) {
+  const habitatThreshold = sp.id === "leopard" ? 0.42 : forestPrimateIds.has(sp.id) ? 0.46 : 0.33;
+  const leopardNeedsCover = sp.id === "leopard" && habitatFit < 0.2 && entity.state !== "hunting" && entity.state !== "fleeing";
+  const cheetahNeedsOpen = sp.id === "cheetah" && terrain.type === "forest" && entity.state !== "hunting" && entity.state !== "fleeing";
+  const predatorCanMove = !isPredator || entity.state === "hunting" || entity.state === "fleeing" || entity.hunger >= PREDATOR_HUNT_HUNGER || leopardNeedsCover || cheetahNeedsOpen;
+  if (predatorCanMove && (habitatFit < habitatThreshold || entity.x < 14 || entity.x > MAP.width - 14 || entity.y < 14 || entity.y > MAP.height - 14)) {
     const point = randomHabitatPoint(sp);
     const pull = unitVector(entity.x, entity.y, point.x, point.y);
-    const pullStrength = sp.id === "leopard" ? 0.1 : isElephant ? 0.025 : 0.04;
+    const pullStrength = sp.id === "leopard" || sp.id === "cheetah" ? 0.1 : forestPrimateIds.has(sp.id) ? 0.085 : isElephant ? 0.025 : 0.04;
     entity.vx += pull.x * speedBase * pullStrength;
     entity.vy += pull.y * speedBase * pullStrength;
   }
@@ -729,8 +1042,12 @@ function updateEntity(entity, dt, hour) {
   const drag = entity.state === "resting" || entity.state === "foraging" ? 0.42 : entity.state === "browsing" ? 0.68 : 0.84;
   entity.vx *= drag;
   entity.vy *= drag;
+  if (isPredator && entity.state === "resting" && !leopardNeedsCover && !cheetahNeedsOpen) {
+    entity.vx = 0;
+    entity.vy = 0;
+  }
 
-  const maxSpeed = Math.max(0.02, speedBase * movementSpeedMultiplier(entity, sp));
+  const maxSpeed = leopardNeedsCover || cheetahNeedsOpen ? Math.max(0.18, speedBase * 0.035) : Math.max(0.02, speedBase * movementSpeedMultiplier(entity, sp));
   const mag = Math.hypot(entity.vx, entity.vy);
   if (mag > maxSpeed) {
     entity.vx = (entity.vx / mag) * maxSpeed;
@@ -740,7 +1057,7 @@ function updateEntity(entity, dt, hour) {
   entity.x = clamp(entity.x + entity.vx * dt * 2.15, 8, MAP.width - 8);
   entity.y = clamp(entity.y + entity.vy * dt * 2.15, 8, MAP.height - 8);
 
-  if (entity.state === "fleeing" && rng() < 0.08) entity.state = "foraging";
+  if (entity.state === "fleeing" && rng() < 0.08) entity.state = isPredator ? "resting" : "foraging";
   if (entity.state === "hunting" && entity.hunger < 35 && rng() < 0.12) entity.state = "resting";
   if (sp.id === "elephant") applyElephantTreeImpact(entity, terrain, dt);
 }
@@ -780,7 +1097,7 @@ function updateRatioBasedPresence(entity, sp, dt) {
 
 function activateMapEntity(entity, sp) {
   entity.active = true;
-  entity.appearanceTimer = randomRange(16, 48);
+  entity.appearanceTimer = sp.id === "cheetah" ? randomRange(32, 78) : randomRange(16, 48);
   const target = sp.id === "lion" && lionSocial.mode === "gathered" ? lionGatherPoint(entity) : randomHabitatPoint(sp);
   const edge = edgePointNear(target);
   entity.x = edge.x;
@@ -794,7 +1111,7 @@ function activateMapEntity(entity, sp) {
   if (sp.id === "elephant") {
     entity.vulnerable = rng() < 0.2;
     entity.treeDamageTimer = randomRange(3, 8);
-    addEvent(eventMessage(entity.vulnerable ? "elephantVulnerableEnter" : "elephantEnter"), "system", "#5b6770");
+    addEventMessage(entity.vulnerable ? "elephantVulnerableEnter" : "elephantEnter", {}, "system", "#5b6770");
   }
 }
 
@@ -802,7 +1119,7 @@ function deactivateMapEntity(entity, sp) {
   entity.exitTarget = nearestEdgePoint(entity.x, entity.y);
   entity.entryTarget = null;
   entity.state = "leaving";
-  entity.appearanceTimer = randomRange(14, 56);
+  entity.appearanceTimer = sp.id === "cheetah" ? randomRange(4, 14) : randomRange(14, 56);
 }
 
 function updateMapEntry(entity, sp, dt) {
@@ -812,7 +1129,7 @@ function updateMapEntry(entity, sp, dt) {
     entity.entryTarget = null;
     entity.vx = 0;
     entity.vy = 0;
-    entity.state = sp.id === "elephant" ? "browsing" : sp.category === "herbivore" ? "foraging" : sp.id === "lion" && lionSocial.mode === "gathered" ? "resting" : "patrolling";
+    entity.state = sp.id === "elephant" ? "browsing" : sp.category === "herbivore" ? "foraging" : predatorIds.has(sp.id) ? "resting" : "foraging";
     return true;
   }
   return false;
@@ -828,7 +1145,7 @@ function updateMapExit(entity, sp, dt) {
     entity.vx = 0;
     entity.vy = 0;
     entity.state = "away";
-    if (sp.id === "elephant") addEvent(eventMessage("elephantLeave"), "system", "#5b6770");
+    if (sp.id === "elephant") addEventMessage("elephantLeave", {}, "system", "#5b6770");
   }
   return false;
 }
@@ -872,6 +1189,7 @@ function nearestEdgePoint(x, y) {
 
 function mapAppearanceProbability(sp) {
   if (sp.id === "leopard") return 1;
+  if (sp.id === "cheetah") return 0.72;
   const ratio = speciesLionRatio(sp);
   const probability = 0.08 + (Math.log1p(ratio) / Math.log1p(100)) * 0.78;
   return clamp(probability, 0.08, 0.9);
@@ -910,7 +1228,7 @@ function updateElephantPresence(entity, dt) {
       entity.vx = randomRange(-0.08, 0.08);
       entity.vy = randomRange(-0.08, 0.08);
       entity.state = entity.vulnerable ? "foraging" : "browsing";
-      addEvent(eventMessage(entity.vulnerable ? "elephantVulnerableEnter" : "elephantEnter"), "system", "#5b6770");
+      addEventMessage(entity.vulnerable ? "elephantVulnerableEnter" : "elephantEnter", {}, "system", "#5b6770");
     }
     return false;
   }
@@ -919,7 +1237,7 @@ function updateElephantPresence(entity, dt) {
     entity.active = false;
     entity.appearanceTimer = randomRange(22, 58);
     entity.state = "away";
-    addEvent(eventMessage("elephantLeave"), "system", "#5b6770");
+    addEventMessage("elephantLeave", {}, "system", "#5b6770");
     return false;
   }
 
@@ -940,7 +1258,7 @@ function updateIntermittentPresence(entity, sp, dt) {
         entity.vx = randomRange(-0.1, 0.1);
         entity.vy = randomRange(-0.1, 0.1);
         entity.state = "patrolling";
-        addEvent(eventMessage("cheetahEnter"), "system", "#ffd21f");
+        addEventMessage("cheetahEnter", {}, "system", "#ffd21f");
       }
       return false;
     }
@@ -949,7 +1267,7 @@ function updateIntermittentPresence(entity, sp, dt) {
       entity.active = false;
       entity.appearanceTimer = randomRange(24, 68);
       entity.state = "away";
-      addEvent(eventMessage("cheetahLeave"), "system", "#ffd21f");
+      addEventMessage("cheetahLeave", {}, "system", "#ffd21f");
       return false;
     }
     return true;
@@ -1070,18 +1388,18 @@ function updateLionSocial(dt) {
   lionSocial.mode = lionSocial.mode === "gathered" ? "dispersed" : "gathered";
   lionSocial.timer = lionSocial.mode === "gathered" ? randomRange(18, 36) : randomRange(24, 58);
   lionSocial.point = randomHabitatPoint(speciesById.lion);
-  addEvent(eventMessage(lionSocial.mode === "gathered" ? "lionGather" : "lionScatter"), "system", "#e11919");
+  addEventMessage(lionSocial.mode === "gathered" ? "lionGather" : "lionScatter", {}, "system", "#e11919");
 }
 
 function applyLionSocialMovement(entity, speedBase) {
-  if (entity.state === "hunting" || entity.state === "fleeing") return;
+  if (entity.state === "hunting" || entity.state === "fleeing" || entity.hunger < PREDATOR_HUNT_HUNGER) return;
 
   if (lionSocial.mode === "gathered") {
     const point = lionGatherPoint(entity);
     const pull = unitVector(entity.x, entity.y, point.x, point.y);
     entity.vx += pull.x * speedBase * 0.085;
     entity.vy += pull.y * speedBase * 0.085;
-    if (distance(entity, point) < 60 && entity.hunger < 58) entity.state = "resting";
+    if (distance(entity, point) < 60) entity.state = "resting";
     return;
   }
 
@@ -1131,7 +1449,7 @@ function applyElephantTreeImpact(entity, terrain, dt) {
   if (entity.treeDamageTimer <= 0) {
     entity.treeDamageTimer = randomRange(7, 16);
     treeDamageSites.push({ x: entity.x + randomRange(-16, 16), y: entity.y + randomRange(-14, 14), age: 0, life: 16 });
-    addEvent(eventMessage("treeDamage"), "system", "#7b6a3b");
+    addEventMessage("treeDamage", {}, "system", "#7b6a3b");
   }
 }
 
@@ -1142,14 +1460,15 @@ function scanInteractions(dt, hour) {
 
   for (const predator of predators) {
     const sp = speciesById[predator.speciesId];
-    if (predator.hunger <= 48 || activityFactor(sp, hour) < 0.2) continue;
+    if (predator.hunger < PREDATOR_HUNT_HUNGER || activityFactor(sp, hour) < 0.2) continue;
     const prey = nearestPrey(predator, sp, 42);
     if (!prey) continue;
 
     const preySp = speciesById[prey.entity.speciesId];
     const cooperativeBoost = groupBoost(predator, prey.entity);
+    const focusedPreyBoost = leopardFocusedPreyBoost(predator, prey.entity);
     const defensePenalty = preySp.defense || 0;
-    const chance = clamp((sp.huntSuccess + cooperativeBoost - defensePenalty) * dt * 0.9, 0.01, 0.45);
+    const chance = clamp((sp.huntSuccess + cooperativeBoost + focusedPreyBoost - defensePenalty) * dt * 0.9, 0.01, focusedPreyBoost ? 0.58 : 0.45);
 
     if (rng() < chance) {
       const amount = killAmount(preySp, prey.entity);
@@ -1157,28 +1476,19 @@ function scanInteractions(dt, hour) {
       prey.entity.groupSize = Math.max(1, prey.entity.groupSize - amount);
       predator.hunger = Math.max(0, predator.hunger - preyFoodValue(preySp) * amount);
       predator.state = "resting";
-      killSites.push({ x: prey.entity.x, y: prey.entity.y, owner: predator.speciesId, biomass: amount * preyFoodValue(preySp), age: 0 });
+      const site = createKillSite(prey.entity, predator.speciesId, preySp, amount * preyFoodValue(preySp));
+      killSites.push(site);
+      beginFeedingFlash(predator, site);
       pulse(predator, prey.entity, "predation", `${sp.name}捕食${preySp.name}`);
       strengthen(predator.speciesId, preySp.id, 28);
-      addEvent(eventMessage("predation", { predator: sp.name, prey: preySp.name, amount }), "predation", "#dc4f32");
+      if (preySp.category === "herbivore") addTemporaryPreyLabel(prey.entity, preySp);
+      addEventMessage("predation", { predator: sp.id, prey: preySp.id, amount }, "predation", "#dc4f32");
       relocateIfSparse(prey.entity, preySp);
     }
   }
 
   for (const site of killSites) {
-    const scavengers = entities.filter((entity) => (entity.speciesId === "hyena" || entity.speciesId === "jackal") && isEntityActive(entity) && distance(entity, site) < 82);
-    if (!scavengers.length || site.biomass <= 0) continue;
-    const lead = scavengers[0];
-    const sp = speciesById[lead.speciesId];
-    const ownerSp = speciesById[site.owner];
-    site.biomass -= dt * scavengers.length * 1.4;
-    lead.hunger = Math.max(0, lead.hunger - dt * 8);
-    if (rng() < 0.08) {
-      pulsePoint(lead, site, "scavenge", `${sp.name}靠近${ownerSp?.name || "猎物"}残食`);
-      if (site.owner) recordDailyRelationship(lead.speciesId, site.owner, "scavenge", 1);
-      strengthen(lead.speciesId, site.owner, 10);
-      addEvent(eventMessage("scavenge", { scavenger: sp.name, owner: ownerSp?.name || "猎物" }), "scavenge", "#8d65c5");
-    }
+    updateScavengerChain(site, dt);
   }
 
   scanLionElephantHunts(elephants, predators, dt, hour);
@@ -1204,8 +1514,9 @@ function scanInteractions(dt, hour) {
       lion.entity.vy += away.y * 3;
       lion.entity.state = "fleeing";
       pulse(cow, lion.entity, "conflict", "水牛集群反击狮子");
+      addTemporaryBuffaloLabel(cow);
       strengthen("buffalo", "lion", 15);
-      addEvent(eventMessage("buffaloConflict"), "conflict", "#1f2937");
+      addEventMessage("buffaloConflict", {}, "conflict", "#1f2937");
     }
   }
 
@@ -1213,7 +1524,7 @@ function scanInteractions(dt, hour) {
 }
 
 function scanLionElephantHunts(elephants, predators, dt, hour) {
-  const hungryLions = predators.filter((entity) => entity.speciesId === "lion" && entity.hunger > 58 && activityFactor(speciesById.lion, hour) > 0.25);
+  const hungryLions = predators.filter((entity) => entity.speciesId === "lion" && entity.hunger >= PREDATOR_HUNT_HUNGER && activityFactor(speciesById.lion, hour) > 0.25);
   if (hungryLions.length < 4) return;
 
   for (const elephant of elephants) {
@@ -1228,14 +1539,17 @@ function scanLionElephantHunts(elephants, predators, dt, hour) {
       elephant.active = false;
       elephant.appearanceTimer = randomRange(34, 72);
       elephant.vulnerable = false;
-      killSites.push({ x: elephant.x, y: elephant.y, owner: "lion", biomass: 70, age: 0 });
+      const site = createKillSite(elephant, "lion", speciesById.elephant, 70);
+      killSites.push(site);
+      addTemporaryPreyLabel(elephant, speciesById.elephant);
       for (const lion of nearbyLions.slice(0, 5)) {
         lion.hunger = Math.max(0, lion.hunger - 44);
         lion.state = "resting";
+        beginFeedingFlash(lion, site);
         pulse(lion, elephant, "predation", "狮群围猎老弱病残的非洲象");
       }
       strengthen("elephant", "lion", 24);
-      addEvent(eventMessage("elephantHunt"), "predation", "#dc4f32");
+      addEventMessage("elephantHunt", {}, "predation", "#dc4f32");
       return;
     }
   }
@@ -1253,7 +1567,7 @@ function scanTerritoryConflicts() {
           const sp = speciesById[pack[i].speciesId];
           pulse(pack[i], pack[j], "conflict", `${sp.name}领地冲突`);
           strengthen(pack[i].speciesId, pack[j].speciesId, 14);
-          addEvent(eventMessage("territoryConflict", { species: sp.name }), "conflict", "#1f2937");
+          addEventMessage("territoryConflict", { species: sp.id }, "conflict", "#1f2937");
           return;
         }
       }
@@ -1261,10 +1575,128 @@ function scanTerritoryConflicts() {
   }
 }
 
+function createKillSite(point, owner, preySp, biomass) {
+  return {
+    id: `kill-site-${killSiteSerial += 1}`,
+    x: point.x,
+    y: point.y,
+    owner,
+    prey: preySp.name,
+    preyId: preySp.id,
+    biomass,
+    initialBiomass: biomass,
+    age: 0,
+    life: clamp(22 + biomass * 0.08, 24, 42),
+    chainClock: randomRange(0.6, 1.8),
+    defenseClock: randomRange(2.2, 5.2),
+  };
+}
+
+function beginFeedingFlash(predator, site) {
+  if (!predatorIds.has(predator.speciesId)) return;
+  predator.feedingSiteId = site.id;
+}
+
+function feedingSiteFor(entity) {
+  if (!predatorIds.has(entity.speciesId) || !entity.feedingSiteId) return null;
+  if (!isEntityActive(entity)) {
+    entity.feedingSiteId = null;
+    return null;
+  }
+  const site = killSites.find((item) => item.id === entity.feedingSiteId);
+  if (!site || site.biomass <= 0.5) {
+    entity.feedingSiteId = null;
+    return null;
+  }
+  if (distance(entity, site) > 68) {
+    entity.feedingSiteId = null;
+    return null;
+  }
+  return site;
+}
+
+function animalClassName(entity) {
+  const feedingClass = feedingSiteFor(entity) ? " feeding" : "";
+  return `animal ${entity.state}${feedingClass}`;
+}
+
+function updateScavengerChain(site, dt) {
+  if (site.biomass <= 0) return;
+  const ownerSp = speciesById[site.owner];
+  const nearbyScavengers = entities
+    .filter((entity) => (entity.speciesId === "hyena" || entity.speciesId === "jackal") && isEntityActive(entity) && distance(entity, site) < carcassAttractionRadius(site))
+    .sort((a, b) => distance(a, site) - distance(b, site));
+
+  for (const scavenger of nearbyScavengers.slice(0, 5)) {
+    attractScavengerToSite(scavenger, site);
+  }
+
+  const feedingScavengers = nearbyScavengers.filter((entity) => distance(entity, site) < 92);
+  site.biomass -= dt * (0.22 + feedingScavengers.length * 1.15);
+  for (const scavenger of feedingScavengers) {
+    scavenger.hunger = Math.max(0, scavenger.hunger - dt * 7);
+  }
+
+  site.chainClock -= dt;
+  if (feedingScavengers.length && site.chainClock <= 0) {
+    const lead = feedingScavengers[0];
+    const sp = speciesById[lead.speciesId];
+    const target = scavengeTargetPoint(lead, site);
+    pulsePoint(lead, target, "scavenge", `${sp.name}被残食吸引，靠近${ownerSp?.name || "原捕食者"}`, { bSpecies: site.owner });
+    if (lead.speciesId === "jackal" && jackalLabelTriggerSpecies.has(site.owner)) addTemporaryJackalLabel(lead);
+    if (site.owner) recordDailyRelationship(lead.speciesId, site.owner, "scavenge", 1);
+    strengthen(lead.speciesId, site.owner, 10);
+    addEventMessage("scavengeChain", { scavenger: sp.id, owner: ownerSp?.id || "originalPredator", prey: site.preyId || site.prey }, "scavenge", "#8d65c5");
+    site.chainClock = randomRange(1.8, 4.2);
+  }
+
+  site.defenseClock -= dt;
+  const defendingOwner = nearestActiveOwnerAtSite(site, 120);
+  if (defendingOwner && feedingScavengers.length && site.defenseClock <= 0) {
+    const lead = feedingScavengers[0];
+    if (defendingOwner.uid === lead.uid) {
+      site.defenseClock = randomRange(2, 4);
+      return;
+    }
+    const ownerName = speciesById[defendingOwner.speciesId].name;
+    const scavengerName = speciesById[lead.speciesId].name;
+    const away = unitVector(defendingOwner.x, defendingOwner.y, lead.x, lead.y);
+    lead.vx += away.x * 4.2;
+    lead.vy += away.y * 4.2;
+    lead.state = "fleeing";
+    lead.scavengeFocus = 0;
+    lead.scavengeTarget = null;
+    pulse(defendingOwner, lead, "avoidance", `${ownerName}守住残食并驱离${scavengerName}`);
+    addEventMessage("carcassDefense", { owner: defendingOwner.speciesId, scavenger: lead.speciesId }, "conflict", "#f0b334");
+    site.defenseClock = randomRange(4.5, 8.5);
+  }
+}
+
+function carcassAttractionRadius(site) {
+  return clamp(120 + site.biomass * 1.15, 140, 250);
+}
+
+function attractScavengerToSite(entity, site) {
+  if (entity.state === "fleeing" || entity.hunger < 30) return;
+  entity.scavengeTarget = { x: site.x, y: site.y };
+  entity.scavengeFocus = Math.max(entity.scavengeFocus || 0, randomRange(2.4, 5.8));
+}
+
+function nearestActiveOwnerAtSite(site, radius) {
+  if (!site.owner) return null;
+  let best = null;
+  for (const entity of entities) {
+    if (entity.speciesId !== site.owner || !isEntityActive(entity)) continue;
+    const d = distance(entity, site);
+    if (d <= radius && (!best || d < best.distance)) best = { entity, distance: d };
+  }
+  return best?.entity || null;
+}
+
 function updateKillSites(dt) {
   killSites = killSites.filter((site) => {
     site.age += dt;
-    return site.age < 18 && site.biomass > 0.5;
+    return site.age < site.life && site.biomass > 0.5;
   });
 }
 
@@ -1275,6 +1707,47 @@ function updateTreeDamageSites(dt) {
   });
 }
 
+function addTemporaryPreyLabel(entity, sp) {
+  addTemporaryMapLabel(entity, sp, "temporary-prey-label", 4.8);
+}
+
+function addTemporaryJackalLabel(entity) {
+  addTemporaryMapLabel(entity, speciesById.jackal, "temporary-jackal-label", 4.2);
+}
+
+function addTemporaryBuffaloLabel(entity) {
+  addTemporaryMapLabel(entity, speciesById.buffalo, "temporary-buffalo-label", 4.8);
+}
+
+function addTemporaryMapLabel(entity, sp, className, life) {
+  const existing = temporaryPreyLabels.find((item) => item.uid === entity.uid && item.className === className);
+  if (existing) {
+    existing.x = entity.x;
+    existing.y = entity.y;
+    existing.age = 0;
+    existing.life = life;
+    return;
+  }
+  temporaryPreyLabels.push({
+    uid: entity.uid,
+    speciesId: sp.id,
+    className,
+    name: sp.name,
+    x: entity.x,
+    y: entity.y,
+    age: 0,
+    life,
+  });
+  if (temporaryPreyLabels.length > 24) temporaryPreyLabels = temporaryPreyLabels.slice(-24);
+}
+
+function updateTemporaryPreyLabels(dt) {
+  temporaryPreyLabels = temporaryPreyLabels.filter((item) => {
+    item.age += dt;
+    return item.age < item.life;
+  });
+}
+
 function applyMortality(dt) {
   for (const sp of species) {
     const current = counts[sp.id] || 0;
@@ -1282,7 +1755,7 @@ function applyMortality(dt) {
     const expected = (current * naturalMortality(sp) * dt) / 864;
     if (rng() < expected) {
       counts[sp.id] = Math.max(0, current - 1);
-      if (rng() < 0.34) addEvent(eventMessage("mortality", { species: sp.name }), "system", "#6b7280");
+      if (rng() < 0.34) addEventMessage("mortality", { species: sp.id }, "system", "#6b7280");
     }
   }
 }
@@ -1329,10 +1802,13 @@ function predatorRecentActivity() {
 
 function renderAll() {
   renderEntities();
+  renderTemporaryPreyLabels();
   renderInteractions();
   renderSpeciesCounts();
+  renderSpeciesTrends();
   renderMetrics();
   renderRelationships();
+  renderDayNightLayer();
   renderWeatherLayer();
 }
 
@@ -1345,7 +1821,7 @@ function renderEntities() {
     const visibleSpecies = (counts[sp.id] || 0) > 0 && isEntityActive(entity);
     node.style.opacity = visibleSpecies ? "" : "0";
     node.setAttribute("transform", `translate(${entity.x.toFixed(2)} ${entity.y.toFixed(2)})`);
-    node.setAttribute("class", `animal ${entity.state}`);
+    node.setAttribute("class", animalClassName(entity));
     if (visibleSpecies) visible += 1;
 
     const label = labelNodes.get(entity.uid);
@@ -1353,9 +1829,37 @@ function renderEntities() {
       label.style.opacity = visibleSpecies ? "1" : "0";
       label.setAttribute("x", entity.x.toFixed(2));
       label.setAttribute("y", (entity.y + markerRadius(entity, sp) + 6).toFixed(2));
+      label.textContent = speciesDisplayName(sp);
     }
   }
-  elements.visibleCount.textContent = `${visible} 个群体在画面中`;
+  elements.visibleCount.textContent = translate("visibleGroups", { count: formatCount(visible) });
+}
+
+function refreshMapLabels() {
+  for (const entity of entities) {
+    const label = labelNodes.get(entity.uid);
+    if (!label) continue;
+    label.textContent = speciesDisplayName(entity.speciesId);
+  }
+}
+
+function renderTemporaryPreyLabels() {
+  const fragment = document.createDocumentFragment();
+  for (const item of temporaryPreyLabels) {
+    const opacity = clamp(1 - item.age / item.life, 0, 1);
+    const lift = item.age * 5;
+    const text = svgEl("text", {
+      class: item.className || "temporary-prey-label",
+      "text-anchor": "middle",
+      "dominant-baseline": "central",
+      x: item.x.toFixed(1),
+      y: (item.y - 23 - lift).toFixed(1),
+      opacity: opacity.toFixed(2),
+    });
+    text.textContent = item.speciesId ? speciesDisplayName(item.speciesId) : item.name;
+    fragment.append(text);
+  }
+  elements.temporaryLabelLayer.replaceChildren(fragment);
 }
 
 function renderInteractions() {
@@ -1363,12 +1867,14 @@ function renderInteractions() {
   for (const line of activeInteractions) {
     const opacity = clamp(1 - line.age / line.life, 0, 1);
     const path = svgEl("path", {
-      class: `interaction-line ${line.type}`,
+      class: interactionLineClass(line),
       d: curvePath(line.x1, line.y1, line.x2, line.y2),
       opacity: opacity.toFixed(2),
     });
-    if (line.type === "predation") {
+    if (line.type === "predation" || isBuffaloCounterLine(line)) {
       path.setAttribute("marker-end", "url(#hunt-arrow)");
+    } else if (line.type === "scavenge") {
+      path.setAttribute("marker-end", "url(#scavenge-arrow)");
     }
     fragment.append(path);
 
@@ -1384,6 +1890,25 @@ function renderInteractions() {
       fragment.append(ring);
     }
   }
+  for (const site of killSites) {
+    const opacity = clamp(1 - site.age / site.life, 0, 1);
+    const radius = clamp(5 + Math.sqrt(site.biomass) * 1.1, 7, 18);
+    const scent = svgEl("circle", {
+      class: "carcass-scent",
+      cx: site.x.toFixed(1),
+      cy: site.y.toFixed(1),
+      r: clamp(radius + 10 + site.biomass * 0.12, 16, 42).toFixed(1),
+      opacity: (opacity * 0.55).toFixed(2),
+    });
+    const mark = svgEl("circle", {
+      class: "kill-site",
+      cx: site.x.toFixed(1),
+      cy: site.y.toFixed(1),
+      r: radius.toFixed(1),
+      opacity: opacity.toFixed(2),
+    });
+    fragment.append(scent, mark);
+  }
   for (const site of treeDamageSites) {
     const opacity = clamp(1 - site.age / site.life, 0, 1);
     const mark = svgEl("path", {
@@ -1394,6 +1919,21 @@ function renderInteractions() {
     fragment.append(mark);
   }
   elements.interactionLayer.replaceChildren(fragment);
+}
+
+function interactionLineClass(line) {
+  const classes = ["interaction-line", line.type];
+  if (isBuffaloCounterLine(line)) {
+    classes.push("buffalo-counter");
+  }
+  if (line.type === "conflict" && predatorIds.has(line.aSpecies) && predatorIds.has(line.bSpecies)) {
+    classes.push("carnivore-conflict");
+  }
+  return classes.join(" ");
+}
+
+function isBuffaloCounterLine(line) {
+  return line.type === "conflict" && line.aSpecies === "buffalo" && line.bSpecies === "lion";
 }
 
 function predatorAffectedPoint(line) {
@@ -1418,10 +1958,125 @@ function renderSpeciesCounts() {
     const countNode = row.querySelector("[data-count]");
     const count = Math.round(counts[sp.id] || 0);
     const base = baseSeasonCounts[sp.id] || sp.baseCount;
-    countNode.textContent = count.toLocaleString("zh-CN");
+    countNode.textContent = formatCount(count);
     row.style.opacity = count > 0 ? "1" : "0.48";
     row.style.borderColor = count < base * 0.82 ? "rgba(208, 88, 63, 0.35)" : "rgba(74, 86, 58, 0.12)";
   }
+}
+
+function initializeSpeciesTrends() {
+  speciesTrendHistory = {};
+  speciesTrendClock = 0;
+  speciesTrendElapsed = 0;
+  speciesTrendSignature = "";
+  for (const sp of species) {
+    speciesTrendHistory[sp.id] = [{ t: 0, count: Math.round(counts[sp.id] || 0) }];
+  }
+}
+
+function updateSpeciesTrends(dt) {
+  speciesTrendClock += dt;
+  speciesTrendElapsed += dt;
+  if (speciesTrendClock < SPECIES_TREND_INTERVAL) return;
+
+  speciesTrendClock = 0;
+  for (const sp of species) {
+    const history = speciesTrendHistory[sp.id] || [];
+    history.push({ t: speciesTrendElapsed, count: Math.round(counts[sp.id] || 0) });
+    speciesTrendHistory[sp.id] = history.slice(-SPECIES_TREND_MAX_POINTS);
+  }
+}
+
+function renderSpeciesTrends() {
+  if (!elements.speciesTrendList) return;
+  const signature = buildSpeciesTrendSignature();
+  if (signature === speciesTrendSignature) return;
+  speciesTrendSignature = signature;
+
+  if (elements.speciesTrendNote) {
+    const seconds = Math.max(1, Math.round(Math.min(speciesTrendElapsed, SPECIES_TREND_INTERVAL * SPECIES_TREND_MAX_POINTS)));
+    elements.speciesTrendNote.textContent = translate("trendNote", { seconds: formatCount(seconds) });
+  }
+
+  const fragment = document.createDocumentFragment();
+  for (const sp of species) {
+    fragment.append(renderSpeciesTrendCard(sp));
+  }
+  elements.speciesTrendList.replaceChildren(fragment);
+}
+
+function buildSpeciesTrendSignature() {
+  return species.map((sp) => {
+    const history = speciesTrendHistory[sp.id] || [];
+    const last = history.at(-1);
+    const current = Math.round(counts[sp.id] || 0);
+    return `${sp.id}:${history.length}:${last?.count ?? current}:${current}`;
+  }).join("|");
+}
+
+function renderSpeciesTrendCard(sp) {
+  const history = speciesTrendHistory[sp.id] || [{ t: 0, count: Math.round(counts[sp.id] || 0) }];
+  const first = history[0]?.count ?? 0;
+  const current = Math.round(counts[sp.id] || 0);
+  const delta = current - first;
+  const chartHistory = history.at(-1)?.count === current
+    ? history
+    : [...history, { t: speciesTrendElapsed, count: current }].slice(-SPECIES_TREND_MAX_POINTS);
+  const card = document.createElement("article");
+  card.className = `trend-card ${delta > 0 ? "rising" : delta < 0 ? "falling" : "stable"}`;
+  card.style.setProperty("--trend-color", trendLineColor(sp));
+  card.innerHTML = `
+    <div class="trend-meta">
+      <span><i class="trend-dot"></i><b>${speciesDisplayName(sp)}</b></span>
+      <strong>${formatCount(current)}</strong>
+      <small>${trendDeltaText(delta)}</small>
+    </div>
+  `;
+  card.append(buildSpeciesSparkline(sp, chartHistory));
+  return card;
+}
+
+function trendLineColor(sp) {
+  return markerPaint(sp).fill;
+}
+
+function trendDeltaText(delta) {
+  if (delta === 0) return translate("trendFlat");
+  return `${delta > 0 ? "+" : ""}${formatCount(delta)}`;
+}
+
+function buildSpeciesSparkline(sp, history) {
+  const width = 160;
+  const height = 46;
+  const padX = 3;
+  const padY = 5;
+  let values = history.length ? history.map((point) => point.count) : [Math.round(counts[sp.id] || 0)];
+  if (values.length === 1) values = [values[0], values[0]];
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const spread = Math.max(1, max - min);
+  const yMin = Math.max(0, min - spread * 0.18);
+  const yMax = max + spread * 0.18;
+  const usableWidth = width - padX * 2;
+  const usableHeight = height - padY * 2;
+  const denominator = Math.max(1, yMax - yMin);
+  const points = values.map((value, index) => {
+    const x = padX + (values.length === 1 ? 0 : (index / (values.length - 1)) * usableWidth);
+    const y = height - padY - ((value - yMin) / denominator) * usableHeight;
+    return `${x.toFixed(2)},${y.toFixed(2)}`;
+  }).join(" ");
+
+  const svg = svgEl("svg", {
+    class: "trend-sparkline",
+    viewBox: `0 0 ${width} ${height}`,
+    role: "img",
+    "aria-label": currentLanguage === "zh" ? `${speciesDisplayName(sp)}数量变化曲线` : `${speciesDisplayName(sp)} population trend line`,
+  });
+  svg.append(
+    svgEl("line", { class: "trend-baseline", x1: padX, y1: height - padY, x2: width - padX, y2: height - padY }),
+    svgEl("polyline", { class: "trend-line", points, fill: "none", stroke: trendLineColor(sp), "stroke-width": 2.4, "stroke-linecap": "round", "stroke-linejoin": "round" }),
+  );
+  return svg;
 }
 
 function renderMetrics() {
@@ -1438,19 +2093,25 @@ function renderMetrics() {
 
 function renderRelationships() {
   const currentDayKey = getNairobiDayKey();
-  if (dailyRelationshipDayKey === currentDayKey && dailyRelationshipSnapshot.length) return;
+  if (dailyRelationshipDayKey && dailyRelationshipDayKey !== currentDayKey) {
+    dailyRelationshipStats = {};
+    dailyRelationshipSignature = "";
+  }
 
-  const hasArchivedDay = Boolean(dailyRelationshipDayKey);
-  const completedDayKey = hasArchivedDay ? dailyRelationshipDayKey : currentDayKey;
-  dailyRelationshipSnapshot = buildDailyRelationshipSummary(completedDayKey, !hasArchivedDay);
-  dailyRelationshipLabel = hasArchivedDay && dailyRelationshipDayKey !== currentDayKey
-    ? `昨日总结 · ${formatDayLabel(completedDayKey)}`
-    : `今日记录中 · ${formatDayLabel(currentDayKey)}`;
   dailyRelationshipDayKey = currentDayKey;
-  dailyRelationshipStats = {};
+  dailyRelationshipSnapshot = buildDailyRelationshipSummary(currentDayKey, !dailyRelationshipEntries().length);
+  dailyRelationshipLabel = `${translate("dataReport")} · ${formatDayLabel(currentDayKey)}`;
+
+  const report = buildDailyDataReport(currentDayKey);
+  const signature = buildDailyRelationshipSignature(currentDayKey);
+  if (dailyRelationshipSignature === signature) return;
+
+  dailyRelationshipSignature = signature;
   elements.relationshipMode.textContent = dailyRelationshipLabel;
 
   const fragment = document.createDocumentFragment();
+  fragment.append(renderDailyDataReport(report));
+
   for (const rel of dailyRelationshipSnapshot) {
     const item = document.createElement("div");
     item.className = "relationship-item daily-summary";
@@ -1460,10 +2121,11 @@ function renderRelationships() {
         <span><b>${rel.title}</b><small>${rel.detail}</small></span>
       </div>
       <div class="rel-data">
-        <span><i class="mini-icon hunt"></i>捕猎 <b>${rel.stats.hunt}</b></span>
-        <span><i class="mini-icon prey"></i>被捕猎 <b>${rel.stats.hunted}</b></span>
-        <span><i class="mini-icon conflict"></i>冲突 <b>${rel.stats.conflict}</b></span>
-        <span><i class="mini-icon pressure"></i>驱逐/抢食 <b>${rel.stats.pressure}</b></span>
+        <span><i class="mini-icon hunt"></i>${translate("hunt")} <b>${formatCount(rel.stats.hunt)}</b></span>
+        <span><i class="mini-icon prey"></i>${translate("hunted")} <b>${formatCount(rel.stats.hunted)}</b></span>
+        <span><i class="mini-icon conflict"></i>${translate("conflict")} <b>${formatCount(rel.stats.conflict)}</b></span>
+        <span><i class="mini-icon pressure"></i>${translate("avoidance")} <b>${formatCount(rel.stats.avoidance)}</b></span>
+        <span><i class="mini-icon scavenge"></i>${translate("scavenge")} <b>${formatCount(rel.stats.scavenge)}</b></span>
       </div>
     `;
     fragment.append(item);
@@ -1471,42 +2133,121 @@ function renderRelationships() {
   elements.relationshipList.replaceChildren(fragment);
 }
 
-function buildDailyRelationshipSummary(dayKey, isFirstRender = false) {
-  const entries = Object.entries(dailyRelationshipStats)
+function dailyRelationshipEntries() {
+  return Object.entries(dailyRelationshipStats)
     .map(([key, stats]) => {
       const [from, to] = key.split("-");
+      const total = dailyRelationshipTotal(stats);
       return {
         key,
         from,
         to,
         stats,
-        score: stats.score + stats.hunt * 3 + stats.conflict * 2 + stats.avoidance + stats.scavenge,
+        total,
+        score: dailyRelationshipScore(stats),
       };
     })
-    .filter((entry) => entry.from !== entry.to && speciesById[entry.from] && speciesById[entry.to])
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 5);
+    .filter((entry) => entry.total > 0 && entry.from !== entry.to && speciesById[entry.from] && speciesById[entry.to])
+    .sort((a, b) => b.score - a.score);
+}
+
+function dailyRelationshipTotal(stats) {
+  return stats.hunt + stats.conflict + stats.avoidance + stats.scavenge;
+}
+
+function dailyRelationshipScore(stats) {
+  return stats.hunt * 4 + stats.conflict * 3 + stats.avoidance * 2 + stats.scavenge + stats.score * 0.08;
+}
+
+function buildDailyDataReport(dayKey) {
+  const entries = dailyRelationshipEntries();
+  const totals = entries.reduce((sum, entry) => {
+    sum.hunt += entry.stats.hunt;
+    sum.hunted += entry.stats.hunt;
+    sum.conflict += entry.stats.conflict;
+    sum.avoidance += entry.stats.avoidance;
+    sum.scavenge += entry.stats.scavenge;
+    return sum;
+  }, { hunt: 0, hunted: 0, conflict: 0, avoidance: 0, scavenge: 0 });
+  const top = entries[0];
+  const pressureIndex = clamp(Math.round(totals.hunt * 9 + totals.conflict * 7 + totals.avoidance * 4 + totals.scavenge * 5), 0, 100);
+
+  return {
+    dayLabel: formatDayLabel(dayKey),
+    totals,
+    activeRelations: entries.length,
+    pressureIndex,
+    dominant: dominantDailyMetric(totals),
+    topTitle: top ? `${speciesDisplayName(top.from)} → ${speciesDisplayName(top.to)}` : translate("noHighPressure"),
+    topDetail: top ? dailyRelationshipText(top) : translate("collectingReport"),
+  };
+}
+
+function dominantDailyMetric(totals) {
+  const metrics = [
+    { key: "hunt", label: translate("huntPressure"), icon: "hunt", value: totals.hunt },
+    { key: "conflict", label: translate("conflictFriction"), icon: "conflict", value: totals.conflict },
+    { key: "avoidance", label: translate("avoidancePressure"), icon: "pressure", value: totals.avoidance },
+    { key: "scavenge", label: translate("scavengePressure"), icon: "scavenge", value: totals.scavenge },
+  ].sort((a, b) => b.value - a.value);
+  return metrics[0].value > 0 ? metrics[0] : { key: "summary", label: translate("waitingRecord"), icon: "summary", value: 0 };
+}
+
+function renderDailyDataReport(report) {
+  const card = document.createElement("section");
+  card.className = "daily-report";
+  card.innerHTML = `
+    <div class="daily-report-head">
+      <span><b>${translate("dailyDataTitle")}</b><small>${translate("nairobiTime").replace(" UTC+3", "")} · ${report.dayLabel}</small></span>
+      <span class="report-pressure"><b>${formatCount(report.pressureIndex)}</b><small>${translate("pressureIndex")}</small></span>
+    </div>
+    <div class="report-grid">
+      <span class="report-metric"><i class="mini-icon hunt"></i><b>${formatCount(report.totals.hunt)}</b><small>${translate("hunt")}</small></span>
+      <span class="report-metric"><i class="mini-icon prey"></i><b>${formatCount(report.totals.hunted)}</b><small>${translate("hunted")}</small></span>
+      <span class="report-metric"><i class="mini-icon conflict"></i><b>${formatCount(report.totals.conflict)}</b><small>${translate("conflict")}</small></span>
+      <span class="report-metric"><i class="mini-icon pressure"></i><b>${formatCount(report.totals.avoidance)}</b><small>${translate("avoidance")}</small></span>
+      <span class="report-metric"><i class="mini-icon scavenge"></i><b>${formatCount(report.totals.scavenge)}</b><small>${translate("scavenge")}</small></span>
+      <span class="report-metric"><i class="mini-icon ${report.dominant.icon}"></i><b>${formatCount(report.activeRelations)}</b><small>${translate("activeRelations")}</small></span>
+    </div>
+    <div class="report-focus">
+      <span><i class="mini-icon ${report.dominant.icon}"></i>${report.dominant.label}</span>
+      <b>${report.topTitle}</b>
+      <small>${report.topDetail}</small>
+    </div>
+  `;
+  return card;
+}
+
+function buildDailyRelationshipSignature(dayKey) {
+  const entries = dailyRelationshipEntries()
+    .map((entry) => `${entry.key}:${entry.stats.hunt}:${entry.stats.conflict}:${entry.stats.avoidance}:${entry.stats.scavenge}:${entry.stats.score.toFixed(1)}`)
+    .join("|");
+  return `${dayKey}|${entries}`;
+}
+
+function buildDailyRelationshipSummary(dayKey, isFirstRender = false) {
+  const entries = dailyRelationshipEntries().slice(0, 5);
 
   if (!entries.length) {
     return [{
-      title: isFirstRender ? "今日关系数据正在记录" : `${formatDayLabel(dayKey)}暂无显著关系`,
-      detail: "当天结束后会归档捕猎、被捕猎、冲突、驱逐和抢食数据。",
+      title: isFirstRender ? translate("recordingRelations") : translate("noSignificantRelations", { day: formatDayLabel(dayKey) }),
+      detail: translate("reportReset"),
       icon: "summary",
-      stats: { hunt: 0, hunted: 0, conflict: 0, pressure: 0 },
+      stats: { hunt: 0, hunted: 0, conflict: 0, avoidance: 0, scavenge: 0 },
     }];
   }
 
   return entries.map((entry) => {
-    const pressure = entry.stats.avoidance + entry.stats.scavenge;
     return {
-      title: `${speciesById[entry.from].name} → ${speciesById[entry.to].name}`,
+      title: `${speciesDisplayName(entry.from)} → ${speciesDisplayName(entry.to)}`,
       detail: dailyRelationshipText(entry),
       icon: dailyRelationshipIcon(entry.stats),
       stats: {
         hunt: entry.stats.hunt,
         hunted: entry.stats.hunt,
         conflict: entry.stats.conflict,
-        pressure,
+        avoidance: entry.stats.avoidance,
+        scavenge: entry.stats.scavenge,
       },
     };
   });
@@ -1515,18 +2256,28 @@ function buildDailyRelationshipSummary(dayKey, isFirstRender = false) {
 function dailyRelationshipText(entry) {
   const { stats } = entry;
   if (stats.hunt >= stats.conflict && stats.hunt >= stats.avoidance + stats.scavenge && stats.hunt > 0) {
-    return "捕猎关系最明显，箭头方向代表捕猎者，被捕猎次数同步计入猎物压力。";
+    return currentLanguage === "zh"
+      ? "捕猎关系最明显，箭头方向代表捕猎者，被捕猎次数同步计入猎物压力。"
+      : "Hunting is the dominant relation; arrows point from predator to prey and prey loss is counted as pressure.";
   }
   if (stats.conflict > 0 && stats.conflict >= stats.avoidance + stats.scavenge) {
-    return "冲突关系最明显，通常来自反击、领地摩擦或近距离对抗。";
+    return currentLanguage === "zh"
+      ? "冲突关系最明显，通常来自反击、领地摩擦或近距离对抗。"
+      : "Conflict is dominant, usually from counterattacks, territory friction, or close-range confrontation.";
   }
   if (stats.avoidance > 0) {
-    return "驱逐和避让关系最明显，移动路线受到明显压迫。";
+    return currentLanguage === "zh"
+      ? "驱逐和避让关系最明显，移动路线受到明显压迫。"
+      : "Avoidance is dominant; movement routes are being pushed by nearby pressure.";
   }
   if (stats.scavenge > 0) {
-    return "抢食关系最明显，主要围绕猎物残食发生。";
+    return currentLanguage === "zh"
+      ? "抢食关系最明显，主要围绕猎物残食发生。"
+      : "Scavenging is dominant, mostly around carcass remains.";
   }
-  return "关系保持低频，暂未形成稳定的日内压力链。";
+  return currentLanguage === "zh"
+    ? "关系保持低频，暂未形成稳定的日内压力链。"
+    : "Relations remain low-frequency without a stable daily pressure chain yet.";
 }
 
 function dailyRelationshipIcon(stats) {
@@ -1535,6 +2286,28 @@ function dailyRelationshipIcon(stats) {
   if (stats.avoidance > 0) return "pressure";
   if (stats.scavenge > 0) return "scavenge";
   return "summary";
+}
+
+function renderDayNightLayer() {
+  const hour = getNairobiHour();
+  const phase = dayPhase(hour);
+  const settings = {
+    night: { fill: "#173052", opacity: 0.34 },
+    dawn: { fill: "#f0a85c", opacity: 0.18 },
+    day: { fill: "#fff6b7", opacity: 0.06 },
+    dusk: { fill: "#cb6b51", opacity: 0.22 },
+  }[phase];
+
+  elements.dayNightOverlay.setAttribute("fill", settings.fill);
+  elements.dayNightOverlay.setAttribute("opacity", settings.opacity);
+  elements.dayNightOverlay.dataset.phase = phase;
+}
+
+function dayPhase(hour) {
+  if (hour >= 6 && hour < 8) return "dawn";
+  if (hour >= 8 && hour < 17) return "day";
+  if (hour >= 17 && hour < 19) return "dusk";
+  return "night";
 }
 
 function renderWeatherLayer() {
@@ -1573,14 +2346,14 @@ function renderWeatherLayer() {
 
 function updateClock() {
   const now = new Date();
-  elements.time.textContent = new Intl.DateTimeFormat("zh-CN", {
+  elements.time.textContent = new Intl.DateTimeFormat(languageLocale(), {
     timeZone: "Africa/Nairobi",
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
     hour12: false,
   }).format(now);
-  elements.date.textContent = new Intl.DateTimeFormat("zh-CN", {
+  elements.date.textContent = new Intl.DateTimeFormat(languageLocale(), {
     timeZone: "Africa/Nairobi",
     year: "numeric",
     month: "long",
@@ -1630,14 +2403,24 @@ function syntheticWeather() {
 function updateWeatherDisplay() {
   const label = weatherCodeLabel(weather.code, weather.precipitation, weather.cloud);
   elements.weatherMain.textContent = `${label} ${Math.round(weather.temp)}°C`;
-  elements.weatherDetail.textContent = `${weather.live ? "实时" : "动态模拟"} · 湿度 ${Math.round(weather.humidity)}% · 风 ${Math.round(weather.wind)} km/h`;
+  elements.weatherDetail.textContent = `${weather.live ? translate("live") : translate("simulated")} · ${dayPhaseLabel()} · ${translate("humidity")} ${Math.round(weather.humidity)}% · ${translate("wind")} ${Math.round(weather.wind)} km/h`;
+}
+
+function dayPhaseLabel() {
+  const labels = {
+    dawn: translate("dawn"),
+    day: translate("day"),
+    dusk: translate("dusk"),
+    night: translate("night"),
+  };
+  return labels[dayPhase(getNairobiHour())];
 }
 
 function weatherCodeLabel(code, precipitation, cloud) {
-  if (precipitation > 0.05 || [51, 53, 55, 61, 63, 65, 80, 81, 82, 95].includes(code)) return "降雨";
-  if (cloud > 72 || [2, 3, 45, 48].includes(code)) return "多云";
-  if (cloud > 35 || code === 1) return "少云";
-  return "晴朗";
+  if (precipitation > 0.05 || [51, 53, 55, 61, 63, 65, 80, 81, 82, 95].includes(code)) return translate("rain");
+  if (cloud > 72 || [2, 3, 45, 48].includes(code)) return translate("cloudy");
+  if (cloud > 35 || code === 1) return translate("partlyCloudy");
+  return translate("clear");
 }
 
 function drawHabitatDetail() {
@@ -1687,14 +2470,35 @@ function buildRiverPoints() {
   return points;
 }
 
+function riverHalfWidthAt(x, y) {
+  const upperWidening = y < 110 ? 4.5 : 0;
+  const lowerWidening = y > 520 ? 5.5 : 0;
+  const bendNoise = Math.sin(y * 0.031 + 0.8) * 5.2 + Math.sin(x * 0.017 - y * 0.011) * 3.4;
+  const midPinch = Math.sin((y - 250) * 0.019) * 2.8;
+  return clamp(22 + upperWidening + lowerWidening + bendNoise + midPinch, 15, 34);
+}
+
+function forestOuterWidthAt(x, y) {
+  const bankNoise = Math.sin(y * 0.023 + 1.7) * 16 + Math.sin(x * 0.015 + y * 0.009) * 7;
+  return clamp(riverHalfWidthAt(x, y) + 54 + bankNoise, 58, 112);
+}
+
+function shrubOuterWidthAt(x, y) {
+  const transitionNoise = Math.sin(y * 0.018 + 2.3) * 19 + Math.sin(x * 0.012 - y * 0.016) * 11;
+  return clamp(forestOuterWidthAt(x, y) + 62 + transitionNoise, 118, 182);
+}
+
 function terrainAt(x, y) {
   const d = distanceToRiver(x, y);
   const leftMountain = x < 255 && y < 165 - x * 0.18 + Math.sin(x * 0.035) * 14;
   const rightMountain = x > 690 && y < 138 - (MAP.width - x) * 0.13 + Math.sin(x * 0.028) * 12;
-  if (d < 23) return { type: "water", riverDistance: d };
-  if ((leftMountain || rightMountain) && d > 120) return { type: "mountain", riverDistance: d };
-  if (d < 86) return { type: "forest", riverDistance: d };
-  if (d < 146) return { type: "shrub", riverDistance: d };
+  const riverHalfWidth = riverHalfWidthAt(x, y);
+  const forestOuterWidth = forestOuterWidthAt(x, y);
+  const shrubOuterWidth = shrubOuterWidthAt(x, y);
+  if (d < riverHalfWidth) return { type: "water", riverDistance: d };
+  if ((leftMountain || rightMountain) && d > forestOuterWidth) return { type: "mountain", riverDistance: d };
+  if (d < forestOuterWidth) return { type: "forest", riverDistance: d };
+  if (d < shrubOuterWidth) return { type: "shrub", riverDistance: d };
   return { type: "grass", riverDistance: d };
 }
 
@@ -1705,9 +2509,24 @@ function habitatWeight(sp, x, y, terrain = terrainAt(x, y)) {
   if (sp.id === "leopard") {
     if (terrain.type === "forest") return d < 64 ? 1.55 : 1.32;
     if (terrain.type === "mountain") return 1.08;
-    if (terrain.type === "shrub" && d < 176) return 0.36;
-    if (terrain.type === "grass") return 0.018;
+    if (terrain.type === "shrub" && d < 176) return 0.24;
+    if (terrain.type === "grass") return 0.002;
     return 0.05;
+  }
+
+  if (sp.id === "cheetah") {
+    if (terrain.type === "grass") return d > 100 ? 1.45 : 0.82;
+    if (terrain.type === "shrub") return d > 84 ? 1.08 : 0.5;
+    if (terrain.type === "forest") return 0.004;
+    return 0.03;
+  }
+
+  if (forestPrimateIds.has(sp.id)) {
+    if (terrain.type === "forest") return d < 104 ? 1.5 : 1.28;
+    if (terrain.type === "shrub") return d < 178 ? 0.34 : 0.18;
+    if (terrain.type === "grass") return 0.012;
+    if (terrain.type === "mountain") return 0.16;
+    return 0.03;
   }
 
   if (sp.edge) {
@@ -1715,7 +2534,6 @@ function habitatWeight(sp, x, y, terrain = terrainAt(x, y)) {
     weight = Math.max(weight, edgeScore);
   }
   if (sp.nearWater && d < 96) weight += 0.72;
-  if (sp.id === "cheetah" && terrain.type === "forest") weight *= 0.12;
   if (sp.id === "lion" && d < 62) weight *= 0.22;
   if (sp.id === "hippo" && terrain.type !== "water" && d > 36) weight *= 0.08;
   if (terrain.type === "mountain" && sp.id !== "leopard") weight *= 0.36;
@@ -1727,8 +2545,19 @@ function randomHabitatPoint(sp) {
     const x = randomRange(18, MAP.width - 18);
     const y = randomRange(18, MAP.height - 18);
     const terrain = terrainAt(x, y);
+    if (sp.id === "leopard" && terrain.type === "grass" && rng() < 0.985) continue;
+    if (sp.id === "cheetah" && terrain.type === "forest" && rng() < 0.995) continue;
+    if (forestPrimateIds.has(sp.id) && terrain.type === "grass" && rng() < 0.992) continue;
+    if (forestPrimateIds.has(sp.id) && terrain.type === "shrub" && rng() < 0.42) continue;
     const fit = habitatWeight(sp, x, y, terrain);
     if (rng() < fit * 0.72) return { x, y };
+  }
+  if (forestPrimateIds.has(sp.id)) {
+    for (let attempt = 0; attempt < 300; attempt += 1) {
+      const x = randomRange(18, MAP.width - 18);
+      const y = randomRange(18, MAP.height - 18);
+      if (terrainAt(x, y).type === "forest") return { x, y };
+    }
   }
   return { x: randomRange(80, MAP.width - 80), y: randomRange(80, MAP.height - 80) };
 }
@@ -1758,11 +2587,24 @@ function nearestPrey(entity, sp, radius) {
     const d = distance(entity, other);
     if (d > radius) continue;
     const otherTerrain = terrainAt(other.x, other.y);
+    if (entity.speciesId === "leopard" && otherTerrain.type === "grass" && rng() < 0.92) continue;
+    if (entity.speciesId === "cheetah" && otherTerrain.type === "forest" && rng() < 0.96) continue;
     const habitatModifier = otherTerrain.type === "water" && entity.speciesId !== "lion" ? 1.8 : 1;
-    const score = d * habitatModifier + rng() * 18;
+    const leopardModifier = leopardPreyTargetModifier(entity, other, otherTerrain);
+    const score = d * habitatModifier * leopardModifier + rng() * 18 * leopardModifier;
     if (!best || score < best.score) best = { entity: other, distance: d, score };
   }
   return best;
+}
+
+function leopardPreyTargetModifier(predator, prey, terrain) {
+  if (predator.speciesId !== "leopard") return 1;
+  const focus = leopardFocusedPrey[prey.speciesId];
+  if (!focus) return 1.08;
+  if (terrain.type === "forest") return focus.target * 0.72;
+  if (terrain.type === "shrub") return focus.target * 0.88;
+  if (terrain.type === "mountain") return focus.target * 0.94;
+  return focus.target;
 }
 
 function nearestSpecies(entity, speciesId, radius) {
@@ -1775,6 +2617,17 @@ function nearestSpecies(entity, speciesId, radius) {
   return best;
 }
 
+function scavengeTargetPoint(scavenger, site) {
+  if (!site.owner) return site;
+  let best = null;
+  for (const other of entities) {
+    if (other.uid === scavenger.uid || other.speciesId !== site.owner || !isEntityActive(other)) continue;
+    const d = distance(other, site);
+    if (d <= 180 && (!best || d < best.distance)) best = { entity: other, distance: d };
+  }
+  return best?.entity || site;
+}
+
 function groupBoost(predator, prey) {
   const predatorNearby = entities.filter((entity) => entity.speciesId === predator.speciesId && isEntityActive(entity) && distance(entity, predator) < 80).length;
   if (predator.speciesId === "lion") return predatorNearby >= 3 ? 0.19 : predatorNearby >= 2 ? 0.11 : 0;
@@ -1782,6 +2635,11 @@ function groupBoost(predator, prey) {
   if (predator.speciesId === "cheetah") return predatorNearby >= 2 ? 0.08 : 0;
   if (prey.speciesId === "buffalo" || prey.speciesId === "giraffe" || prey.speciesId === "hippo") return -0.12;
   return 0;
+}
+
+function leopardFocusedPreyBoost(predator, prey) {
+  if (predator.speciesId !== "leopard") return 0;
+  return leopardFocusedPrey[prey.speciesId]?.success || 0;
 }
 
 function killAmount(preySp, prey) {
@@ -1815,10 +2673,11 @@ function wander(entity, sp, dt, force) {
 }
 
 function movementSpeedMultiplier(entity, sp) {
+  if (entity.state === "scavenging") return 0.22;
   if (entity.state === "hunting" || entity.state === "fleeing") return 0.34;
   if (sp.id === "elephant") return 0.035;
   if (sp.category === "herbivore") return 0.018;
-  if (predatorIds.has(sp.id)) return entity.hunger > 58 ? 0.07 : 0.012;
+  if (predatorIds.has(sp.id)) return entity.hunger >= PREDATOR_HUNT_HUNGER ? 0.07 : 0;
   if (sp.category === "omnivore") return 0.035;
   return 0.04;
 }
@@ -1839,18 +2698,34 @@ function steerTowardRiver(entity, force) {
 }
 
 function activityFactor(sp, hour) {
-  let factor = 0.8;
-  if (sp.activity === "diurnal") factor = hour >= 6 && hour < 18 ? 1 : 0.18;
-  if (sp.activity === "nocturnal") factor = hour >= 18 || hour < 6 ? 1 : 0.22;
-  if (sp.activity === "any") factor = 0.82;
-  if (hour >= 11 && hour < 13) factor *= 0.36;
-  if (weather.temp > 29) factor *= 0.78;
-  if (weather.precipitation > 0.2 && sp.id === "cheetah") factor *= 0.64;
+  const phase = dayPhase(hour);
+  let factor = 0.72;
+
+  if (sp.activity === "diurnal") {
+    if (phase === "day") factor = 1.08;
+    else if (phase === "dawn") factor = 0.74;
+    else if (phase === "dusk") factor = 0.38;
+    else factor = 0.06;
+  } else if (sp.activity === "nocturnal") {
+    if (phase === "night") factor = 1.1;
+    else if (phase === "dusk") factor = 0.82;
+    else if (phase === "dawn") factor = 0.48;
+    else factor = 0.07;
+  } else if (sp.activity === "any") {
+    if (phase === "day") factor = 0.82;
+    else if (phase === "dawn" || phase === "dusk") factor = 0.68;
+    else factor = 0.5;
+  }
+
+  if (hour >= 11 && hour < 14) factor *= 0.5;
+  if (weather.temp > 29) factor *= 0.68;
+  if (weather.precipitation > 0.2 && sp.id === "cheetah") factor *= 0.48;
   return factor;
 }
 
 function pulse(a, b, type, label) {
   recordDailyRelationship(a.speciesId, b.speciesId, type, 1);
+  labelJackalInteraction(a, b, type);
   activeInteractions.push({
     x1: a.x,
     y1: a.y,
@@ -1865,12 +2740,23 @@ function pulse(a, b, type, label) {
   });
 }
 
-function pulsePoint(a, point, type, label) {
+function labelJackalInteraction(a, b, type) {
+  const jackal = a.speciesId === "jackal" ? a : b.speciesId === "jackal" ? b : null;
+  if (!jackal) return;
+
+  const other = jackal === a ? b : a;
+  const jackalIsHunting = type === "predation" && a.speciesId === "jackal";
+  if (jackalIsHunting || jackalLabelTriggerSpecies.has(other.speciesId)) addTemporaryJackalLabel(jackal);
+}
+
+function pulsePoint(a, point, type, label, meta = {}) {
   activeInteractions.push({
     x1: a.x,
     y1: a.y,
     x2: point.x,
     y2: point.y,
+    aSpecies: a.speciesId,
+    bSpecies: meta.bSpecies || point.speciesId || null,
     type,
     label,
     age: 0,
@@ -1946,11 +2832,74 @@ function getNairobiDayKey() {
 
 function formatDayLabel(dayKey) {
   const [year, month, day] = dayKey.split("-");
+  if (currentLanguage === "en") return `${Number(month)}/${Number(day)}/${year}`;
   return `${Number(month)}月${Number(day)}日`;
 }
 
-function eventMessage(kind, data = {}) {
-  const templates = {
+function eventDataName(value, fallback = "") {
+  if (value === "originalPredator" || value === "原捕食者") {
+    return currentLanguage === "en" ? "the original predator" : "原捕食者";
+  }
+  if (!value) return fallback;
+  const speciesMatch = species.find((item) => (
+    item.id === value ||
+    item.name === value ||
+    speciesEnglishNames[item.id] === value
+  ));
+  return speciesMatch ? speciesDisplayName(speciesMatch) : String(value);
+}
+
+function eventAmount(value) {
+  return formatCount(value || 0);
+}
+
+function eventTemplates(kind, data = {}) {
+  const season = data.season || currentSeason;
+  const predator = eventDataName(data.predator);
+  const prey = eventDataName(data.prey);
+  const scavenger = eventDataName(data.scavenger);
+  const owner = eventDataName(data.owner, currentLanguage === "en" ? "the original predator" : "原捕食者");
+  const speciesName = eventDataName(data.species);
+  const amount = eventAmount(data.amount);
+
+  const zhSeason = {
+    migration: [
+      () => "大迁徙开始，角马、斑马与汤姆森瞪羚数量增加，草原承压上升。",
+      () => "迁徙群进入草原带，角马与斑马推动取食压力上升。",
+      () => "大迁徙脉冲增强，瞪羚和角马让开阔草地更拥挤。",
+    ],
+    rainy: [
+      () => "雨季到来，水源压力降低，河道附近出现河马活动。",
+      () => "降雨改善水源条件，河岸林地的活动变得更频繁。",
+      () => "雨季水位回升，动物对河道的争夺暂时放缓。",
+    ],
+    normal: [
+      () => "实时生态场景已启动，领地动物更稳定地出现在画面中。",
+      () => "常态生态模拟开始，捕食者和猎物进入自然节奏。",
+      () => "地图进入实时监测，物种互动会按生态压力逐步累积。",
+    ],
+  };
+
+  const enSeason = {
+    migration: [
+      () => "Migration pulse begins; wildebeest, zebra, and Thomson's gazelles increase, adding pressure to grassland.",
+      () => "Migratory herds move into the plains, pushing grazing pressure higher.",
+      () => "The migration surge thickens the open grassland with wildebeest and gazelles.",
+    ],
+    rainy: [
+      () => "Rainy season arrives, water stress eases, and hippos begin using the river zone.",
+      () => "Rain improves water access, making riverine woodland activity more frequent.",
+      () => "Rainy-season water levels rise, briefly easing competition around the river.",
+    ],
+    normal: [
+      () => "The live ecosystem scene has started, with territorial animals appearing more steadily on the map.",
+      () => "The normal simulation begins as predators and prey settle into natural rhythms.",
+      () => "Live monitoring is active; species interactions will build with ecosystem pressure.",
+    ],
+  };
+
+  const zh = {
+    season: zhSeason[season] || zhSeason.normal,
     elephantEnter: [
       () => "非洲象群从林地边缘进入，开始缓慢取食。",
       () => "一小群非洲象出现在湿润林带，树木压力上升。",
@@ -1992,15 +2941,25 @@ function eventMessage(kind, data = {}) {
       () => "大象边走边啃食树皮，局部植被恢复被拖慢。",
     ],
     predation: [
-      () => `${data.predator}捕食${data.amount}只${data.prey}，${predatorPressureText()}。`,
-      () => `${data.predator}完成一次捕猎，${data.prey}数量减少${data.amount}只。`,
-      () => `${data.prey}遭到${data.predator}压制，损失${data.amount}只个体。`,
-      () => `${data.predator}的捕猎改变了附近${data.prey}的移动节奏。`,
+      () => `${predator}捕食${amount}只${prey}，${predatorPressureText()}。`,
+      () => `${predator}完成一次捕猎，${prey}数量减少${amount}只。`,
+      () => `${prey}遭到${predator}压制，损失${amount}只个体。`,
+      () => `${predator}的捕猎改变了附近${prey}的移动节奏。`,
     ],
     scavenge: [
-      () => `${data.scavenger}在残食边缘等待，抢食压力上升。`,
-      () => `${data.scavenger}靠近${data.owner}留下的食物，开始寻找机会。`,
-      () => `残食吸引${data.scavenger}接近，周边互动变得更紧张。`,
+      () => `${scavenger}在残食边缘等待，抢食压力上升。`,
+      () => `${scavenger}靠近${owner}留下的食物，开始寻找机会。`,
+      () => `残食吸引${scavenger}接近，周边互动变得更紧张。`,
+    ],
+    scavengeChain: [
+      () => `${prey}残食气味扩散，${scavenger}向${owner}的猎物靠近。`,
+      () => `${scavenger}沿残食气味进入现场，${owner}的食物开始被争夺。`,
+      () => `残食吸引链形成：${scavenger}被${prey}残留气味牵引过来。`,
+    ],
+    carcassDefense: [
+      () => `${owner}守住残食，${scavenger}被迫后撤。`,
+      () => `${scavenger}靠近残食时遭${owner}驱离。`,
+      () => `${owner}压制抢食者，残食点周围短暂紧张。`,
     ],
     buffaloConflict: [
       () => "非洲水牛集群反击，狮群短暂后撤。",
@@ -2013,29 +2972,159 @@ function eventMessage(kind, data = {}) {
       () => "老弱病残的非洲象被狮群拿下，捕食压力短暂集中。",
     ],
     territoryConflict: [
-      () => `${data.species}不同群体发生领地摩擦，附近动物活动变慢。`,
-      () => `${data.species}群体边界出现冲突，周边动物开始回避。`,
-      () => `${data.species}之间发生短暂对峙，领地压力升高。`,
+      () => `${speciesName}不同群体发生领地摩擦，附近动物活动变慢。`,
+      () => `${speciesName}群体边界出现冲突，周边动物开始回避。`,
+      () => `${speciesName}之间发生短暂对峙，领地压力升高。`,
     ],
     mortality: [
-      () => `${data.species}出现自然死亡，种群数量轻微回落。`,
-      () => `${data.species}有个体因自然原因消失，数量小幅下降。`,
-      () => `${data.species}种群发生轻微自然损耗。`,
+      () => `${speciesName}出现自然死亡，种群数量轻微回落。`,
+      () => `${speciesName}有个体因自然原因消失，数量小幅下降。`,
+      () => `${speciesName}种群发生轻微自然损耗。`,
     ],
   };
-  const options = templates[kind];
+
+  const en = {
+    season: enSeason[season] || enSeason.normal,
+    elephantEnter: [
+      () => "African elephants enter from the woodland edge and begin feeding slowly.",
+      () => "A small elephant group appears in the moist woodland belt, raising tree pressure.",
+      () => "Elephants move in along the shrub belt, and nearby predators begin to give way.",
+    ],
+    elephantVulnerableEnter: [
+      () => "A weak elephant approaches the woodland edge while the lions watch from a distance.",
+      () => "A vulnerable elephant enters the map, briefly drawing the pride's attention.",
+      () => "A slow-moving elephant appears near the woodland edge, increasing hunting risk.",
+    ],
+    elephantLeave: [
+      () => "The elephant group leaves through the map edge, briefly easing woodland pressure.",
+      () => "Elephants move slowly out of view, giving damaged woodland a recovery window.",
+      () => "The herd leaves the riverine woodland, and nearby animals begin to move back in.",
+    ],
+    cheetahEnter: [
+      () => "A cheetah briefly enters the grassland-shrubland boundary.",
+      () => "A cheetah appears on the open grass edge and starts watching the gazelle groups.",
+      () => "The cheetah enters through low grass, keeping its route open and fast.",
+    ],
+    cheetahLeave: [
+      () => "The cheetah leaves the map and continues tracking gazelle movement.",
+      () => "The cheetah withdraws toward the map edge, reducing chase pressure on the plains.",
+      () => "The cheetah slips beyond the low grass zone, and nearby gazelles resume feeding.",
+    ],
+    lionGather: [
+      () => "Lion pride members begin gathering in one area to rest.",
+      () => "Several lions regroup and settle into a low-movement resting state.",
+      () => "The pride forms a small cluster near the shrub edge, reducing patrol activity.",
+    ],
+    lionScatter: [
+      () => "Lion pride members spread out again to patrol and search for prey.",
+      () => "Lions separate from the resting point, pushing territorial pressure outward.",
+      () => "The pride breaks formation, and some individuals shift into a slow search.",
+    ],
+    treeDamage: [
+      () => "Elephants break branches and push down small trees, lowering woodland recovery.",
+      () => "Feeding elephants crush shrubs and leave visible damage in the riverine woodland.",
+      () => "Elephants browse bark as they walk, slowing local vegetation recovery.",
+    ],
+    predation: [
+      () => `${predator} preys on ${amount} ${prey}; ${predatorPressureText()}.`,
+      () => `${predator} completes a hunt, reducing ${prey} by ${amount}.`,
+      () => `${prey} is pressured by ${predator}, losing ${amount} individual(s).`,
+      () => `${predator}'s hunt changes the movement rhythm of nearby ${prey}.`,
+    ],
+    scavenge: [
+      () => `${scavenger} waits near the carcass edge as scavenging pressure rises.`,
+      () => `${scavenger} approaches food left by ${owner}, looking for an opening.`,
+      () => `The carcass draws ${scavenger} closer, making nearby interactions more tense.`,
+    ],
+    scavengeChain: [
+      () => `Scent from the ${prey} carcass spreads, drawing ${scavenger} toward ${owner}'s kill.`,
+      () => `${scavenger} follows the carcass scent into the scene as ${owner}'s food becomes contested.`,
+      () => `A carcass attraction chain forms as ${scavenger} is pulled in by the scent of ${prey}.`,
+    ],
+    carcassDefense: [
+      () => `${owner} holds the carcass and forces ${scavenger} to back off.`,
+      () => `${scavenger} is driven away by ${owner} after approaching the carcass.`,
+      () => `${owner} suppresses the scavenger, briefly tightening tension around the carcass.`,
+    ],
+    buffaloConflict: [
+      () => "African buffalo counterattack as a group, forcing the lions to pull back briefly.",
+      () => "The buffalo herd presses toward the lions and makes the pride change route.",
+      () => "Buffalo form a defensive line, and nearby lions pause their approach.",
+    ],
+    elephantHunt: [
+      () => "The pride cooperatively kills a weak elephant, reducing activity for a short period.",
+      () => "Several lions successfully hunt a vulnerable elephant, leaving a carcass that will attract scavengers.",
+      () => "A weakened elephant is taken by the pride, concentrating predation pressure briefly.",
+    ],
+    territoryConflict: [
+      () => `${speciesName} groups have territorial friction, slowing nearby animal movement.`,
+      () => `A boundary conflict appears between ${speciesName} groups, and nearby animals begin avoiding it.`,
+      () => `${speciesName} groups enter a brief standoff, raising territorial pressure.`,
+    ],
+    mortality: [
+      () => `${speciesName} records a natural death, and the population dips slightly.`,
+      () => `An individual ${speciesName} is lost to natural causes, causing a small decline.`,
+      () => `${speciesName} experiences minor natural population loss.`,
+    ],
+  };
+
+  return (currentLanguage === "en" ? en : zh)[kind] || [];
+}
+
+function eventMessageText(kind, data = {}, variant = 0) {
+  const options = eventTemplates(kind, data);
+  if (!options.length) return String(kind);
+  return options[variant % options.length]();
+}
+
+function eventDisplayText(event) {
+  if (!event.kind) return event.text;
+  return eventMessageText(event.kind, event.data || {}, event.variant || 0);
+}
+
+function eventMessage(kind, data = {}) {
+  pendingEventMessageMeta = null;
+  const options = eventTemplates(kind, data);
   if (!options?.length) return String(kind);
-  return options[Math.floor(rng() * options.length)]();
+  const key = eventVariantKey(kind, data);
+  const visibleTexts = new Set(eventItems.map(eventDisplayText));
+  const start = eventVariantCursor[key] ?? Math.floor(rng() * options.length);
+
+  for (let offset = 0; offset < options.length; offset += 1) {
+    const index = (start + offset) % options.length;
+    const text = options[index]();
+    if (!visibleTexts.has(text)) {
+      eventVariantCursor[key] = (index + 1) % options.length;
+      pendingEventMessageMeta = { kind, data: { ...data }, variant: index, text };
+      return text;
+    }
+  }
+
+  const variant = start % options.length;
+  const text = options[variant]();
+  eventVariantCursor[key] = (start + 1) % options.length;
+  pendingEventMessageMeta = { kind, data: { ...data }, variant, text };
+  return text;
+}
+
+function addEventMessage(kind, data, type, color) {
+  addEvent(eventMessage(kind, data), type, color);
 }
 
 function addEvent(text, type, color) {
+  const meta = pendingEventMessageMeta?.text === text ? pendingEventMessageMeta : null;
+  pendingEventMessageMeta = null;
+  if (eventItems.some((event) => eventDisplayText(event) === text)) return;
   eventSerial += 1;
   eventItems.unshift({
     id: eventSerial,
     text,
+    kind: meta?.kind || null,
+    data: meta?.data || null,
+    variant: meta?.variant || 0,
     type,
     color,
-    time: new Intl.DateTimeFormat("zh-CN", {
+    time: new Intl.DateTimeFormat(languageLocale(), {
       timeZone: "Africa/Nairobi",
       hour: "2-digit",
       minute: "2-digit",
@@ -2044,35 +3133,57 @@ function addEvent(text, type, color) {
     }).format(new Date()),
   });
   eventItems = eventItems.slice(0, 12);
+  renderEventFeed();
+}
+
+function renderEventFeed() {
   const fragment = document.createDocumentFragment();
   for (const event of eventItems) {
     const li = document.createElement("li");
     li.style.setProperty("--event-color", event.color);
-    li.innerHTML = `<b>${event.text}</b><small>${event.time} · ${eventTypeName(event.type)}</small>`;
+    li.innerHTML = `<b>${eventDisplayText(event)}</b><small>${event.time} · ${eventTypeName(event.type)}</small>`;
     fragment.append(li);
   }
   elements.eventFeed.replaceChildren(fragment);
-  elements.eventCount.textContent = String(eventSerial);
+  elements.eventCount.textContent = formatCount(eventSerial);
+}
+
+function eventVariantKey(kind, data) {
+  return [
+    kind,
+    data.predator || "",
+    data.prey || "",
+    data.scavenger || "",
+    data.owner || "",
+    data.species || "",
+    data.amount || "",
+    data.season || "",
+  ].join("|");
 }
 
 function eventTypeName(type) {
-  if (type === "predation") return "捕食";
-  if (type === "scavenge") return "抢食";
-  if (type === "conflict") return "冲突";
-  return "系统";
+  if (type === "predation") return translate("eventPredation");
+  if (type === "scavenge") return translate("eventScavenge");
+  if (type === "conflict") return translate("eventConflict");
+  return translate("eventSystem");
 }
 
 function predatorPressureText() {
+  if (currentLanguage === "en") {
+    if (predatorPressure > 66) return "predation pressure is high";
+    if (predatorPressure < 32) return "predation pressure is low";
+    return "predation pressure is moderate";
+  }
   if (predatorPressure > 66) return "捕食压力偏高";
   if (predatorPressure < 32) return "捕食压力偏低";
   return "捕食压力保持中位";
 }
 
 function balanceState(score) {
-  if (score >= 82) return "稳定";
-  if (score >= 64) return "轻微波动";
-  if (score >= 44) return "承压";
-  return "失衡风险";
+  if (score >= 82) return translate("stable");
+  if (score >= 64) return translate("slight");
+  if (score >= 44) return translate("stressed");
+  return translate("risk");
 }
 
 function markerRadius(entity, sp) {
