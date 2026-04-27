@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>马赛马拉生态系统互动模拟器</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="topbar" aria-label="状态栏">
+        <div class="brand-block">
+          <p class="eyebrow">Masai Mara Live System</p>
+          <h1>马赛马拉生态系统互动模拟器</h1>
+        </div>
+        <article class="status-card live-overview" aria-label="实时状态总览">
+          <div class="overview-title">
+            <span class="status-label">实时总览</span>
+            <small>真实时间、实时天气与生态平衡</small>
+          </div>
+          <div class="overview-grid">
+            <div class="overview-item time-card">
+              <span class="status-label">内罗毕时间 UTC+3</span>
+              <strong id="nairobi-time">--:--:--</strong>
+              <small id="nairobi-date">--</small>
+            </div>
+            <div class="overview-item weather-card">
+              <span class="status-label">马赛马拉天气</span>
+              <strong id="weather-main">读取中</strong>
+              <small id="weather-detail">等待实时数据</small>
+            </div>
+            <div class="overview-item balance-card">
+              <span class="status-label">生态平衡</span>
+              <strong id="balance-score">--</strong>
+              <small id="balance-state">同步中</small>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section class="dashboard-grid">
+        <div class="map-panel" aria-label="雷达生态地图">
+          <div class="map-header">
+            <div>
+              <p class="eyebrow">Radar Habitat Map</p>
+              <h2>实时互动雷达</h2>
+            </div>
+          </div>
+
+          <div class="map-stage">
+            <svg id="ecosystem-map" viewBox="0 0 920 620" role="img" aria-label="马赛马拉地形、植被与动物互动雷达图">
+              <defs>
+                <filter id="terrain-noise">
+                  <feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="3" seed="8" />
+                  <feColorMatrix type="saturate" values="0.28" />
+                  <feBlend mode="multiply" in2="SourceGraphic" />
+                </filter>
+                <linearGradient id="river-gradient" x1="0" x2="1" y1="0" y2="1">
+                  <stop offset="0%" stop-color="#79d0ee" />
+                  <stop offset="48%" stop-color="#2888b8" />
+                  <stop offset="100%" stop-color="#0f5f86" />
+                </linearGradient>
+                <marker id="hunt-arrow" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="4.8" markerHeight="4.8" orient="auto-start-reverse">
+                  <path d="M1 1 L11 6 L1 11 Z" fill="#dc4f32" />
+                </marker>
+                <pattern id="grass-pattern" width="26" height="26" patternUnits="userSpaceOnUse">
+                  <path d="M4 22 C8 15 9 10 10 3 M15 24 C14 16 18 12 22 6 M1 10 C6 13 8 16 9 21" fill="none" stroke="#8ea34e" stroke-opacity="0.2" stroke-width="1.2" />
+                </pattern>
+              </defs>
+
+              <rect width="920" height="620" fill="#c7d772" />
+              <rect width="920" height="620" fill="url(#grass-pattern)" filter="url(#terrain-noise)" opacity="0.88" />
+
+              <g id="mountains" aria-label="山地">
+                <path d="M0 0 H260 C226 52 219 103 166 132 C104 166 54 129 0 156 Z" fill="#8f8a66" />
+                <path d="M920 0 H692 C724 45 722 84 764 116 C812 153 868 134 920 168 Z" fill="#9d9369" />
+                <path d="M36 23 C61 66 91 88 134 106 C91 116 50 112 11 83 Z" fill="#b9b188" opacity="0.72" />
+                <path d="M744 30 C786 69 826 93 892 101 C855 122 791 124 724 90 Z" fill="#beb48b" opacity="0.68" />
+              </g>
+
+              <g id="habitat-zones" aria-label="植被带">
+                <path id="shrub-band" d="M465 -32 C416 80 553 146 493 256 C440 356 552 424 506 540 C477 615 531 666 494 694" fill="none" stroke="#8a9553" stroke-width="228" stroke-linecap="round" stroke-linejoin="round" opacity="0.84" />
+                <path id="forest-band" d="M465 -32 C416 80 553 146 493 256 C440 356 552 424 506 540 C477 615 531 666 494 694" fill="none" stroke="#436f3f" stroke-width="132" stroke-linecap="round" stroke-linejoin="round" opacity="0.95" />
+                <path id="river" d="M465 -32 C416 80 553 146 493 256 C440 356 552 424 506 540 C477 615 531 666 494 694" fill="none" stroke="url(#river-gradient)" stroke-width="43" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M463 -35 C422 82 540 145 489 255 C451 348 538 423 503 538 C480 609 521 660 496 692" fill="none" stroke="#d9f5ff" stroke-width="7" stroke-linecap="round" opacity="0.36" />
+              </g>
+
+              <g id="habitat-detail" aria-hidden="true"></g>
+
+              <g id="radar-grid" aria-hidden="true">
+                <circle cx="460" cy="310" r="118" />
+                <circle cx="460" cy="310" r="226" />
+                <circle cx="460" cy="310" r="334" />
+                <path d="M460 0 V620 M0 310 H920" />
+                <path d="M135 0 L785 620 M785 0 L135 620" />
+              </g>
+
+              <g id="interaction-layer"></g>
+              <g id="animal-layer"></g>
+              <g id="label-layer"></g>
+              <g id="weather-layer" aria-hidden="true"></g>
+            </svg>
+          </div>
+
+          <div class="habitat-legend" aria-label="地形与植被比例">
+            <span><i style="--swatch:#c7d772"></i>草原 60%</span>
+            <span><i style="--swatch:#8a9553"></i>灌丛 25%</span>
+            <span><i style="--swatch:#436f3f"></i>林地 15%</span>
+            <span><i style="--swatch:#2888b8"></i>河流</span>
+            <span><i style="--swatch:#9d9369"></i>山地</span>
+          </div>
+        </div>
+
+        <aside class="side-panel" aria-label="生态指标">
+          <section class="metric-stack">
+            <article class="metric-card">
+              <span>植被恢复</span>
+              <strong id="vegetation-score">--%</strong>
+              <div class="meter"><i id="vegetation-meter"></i></div>
+            </article>
+            <article class="metric-card">
+              <span>捕食压力</span>
+              <strong id="predator-pressure">--%</strong>
+              <div class="meter hot"><i id="predator-meter"></i></div>
+            </article>
+            <article class="metric-card">
+              <span>水源压力</span>
+              <strong id="water-pressure">--%</strong>
+              <div class="meter water"><i id="water-meter"></i></div>
+            </article>
+          </section>
+
+          <section class="event-panel">
+            <div class="section-title">
+              <h2>互动事件</h2>
+              <span id="event-count">0</span>
+            </div>
+            <ol id="event-feed" class="event-feed"></ol>
+          </section>
+        </aside>
+      </section>
+
+      <section class="bottom-grid">
+        <article class="species-panel">
+          <div class="section-title">
+            <h2>物种数量</h2>
+            <span id="visible-count">-- 个群体在画面中</span>
+          </div>
+          <div id="species-list" class="species-list" aria-live="polite"></div>
+        </article>
+
+        <article class="relationship-panel">
+          <div class="section-title">
+            <h2>每日关系总结</h2>
+            <span id="relationship-mode">每日更新</span>
+          </div>
+          <div id="relationship-list" class="relationship-list"></div>
+        </article>
+      </section>
+    </main>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
